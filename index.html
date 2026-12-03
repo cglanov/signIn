@@ -12,6 +12,9 @@
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="manifest" href="manifest.json" />
 
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
   <style>
     :root {
       --bg: #f2f2f7;
@@ -20,6 +23,7 @@
       --green: #34c759;
       --green-bg: #e8f8ed;
       --orange: #ff9500;
+      --red: #ff3b30;
       --text: #1c1c1e;
       --muted: #6e6e73;
       --border: #d1d1d6;
@@ -40,12 +44,78 @@
       overflow: hidden;
     }
 
+    /* Google Sign-In Gate */
+    .auth-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 100;
+    }
+
+    .auth-screen.hidden {
+      display: none;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    .auth-card h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    .auth-card p {
+      margin: 0 0 24px;
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .google-btn-wrap {
+      display: flex;
+      justify-content: center;
+      min-height: 44px;
+    }
+
+    .auth-error {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #ffeceb;
+      color: var(--red);
+      font-size: 14px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .auth-error.visible {
+      display: block;
+    }
+
+    /* Main App Shell */
     .app-shell {
       display: flex;
       flex-direction: column;
       height: 100%;
       max-width: 1024px;
       margin: 0 auto;
+    }
+
+    .app-shell.hidden {
+      display: none;
     }
 
     header {
@@ -56,6 +126,34 @@
       flex-direction: column;
       gap: 12px;
       z-index: 10;
+    }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .user-email {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .signout-btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--red);
+      cursor: pointer;
+      flex-shrink: 0;
     }
 
     .top-row {
@@ -259,8 +357,24 @@
 </head>
 <body>
 
-<div class="app-shell">
+<!-- Sign-In Overlay -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <h1>Staff Check-In</h1>
+    <p>Sign in with your authorized Google account to access the staff roster.</p>
+    <div class="google-btn-wrap" id="googleBtnContainer"></div>
+    <div class="auth-error" id="authError"></div>
+  </div>
+</div>
+
+<!-- Main Check-In Interface -->
+<div class="app-shell hidden" id="appShell">
   <header>
+    <div class="user-bar">
+      <span class="user-email" id="userEmailLabel">Signed in</span>
+      <button class="signout-btn" onclick="signOutGoogle()">Sign Out</button>
+    </div>
+
     <div class="top-row">
       <input type="search" id="searchInput" placeholder="Filter by first or last name..." autocomplete="off" />
       <button class="sync-btn" id="syncBtn" onclick="loadRoster()">Sync</button>
@@ -290,17 +404,126 @@
 
 <script>
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzuBXmj7Ou8PMjbP298Rd4sX1qEgOBUJQRZHX46XQYVF2GfSxcNSVdKQGdKovsHCc4EHw/exec';
+  const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+  const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
+  let idToken = null;
   let roster = [];
   let showingSignedIn = false;
-  let armedCol = null; // Tracks which person's button is currently showing the confirmation overlay
+  let armedCol = null;
 
+  const authScreen = document.getElementById('authScreen');
+  const authError = document.getElementById('authError');
+  const appShell = document.getElementById('appShell');
+  const userEmailLabel = document.getElementById('userEmailLabel');
   const searchInput = document.getElementById('searchInput');
   const viewToggle = document.getElementById('viewToggle');
   const sliderTrack = document.getElementById('sliderTrack');
   const signedOutGrid = document.getElementById('signedOutGrid');
   const signedInGrid = document.getElementById('signedInGrid');
   const syncBtn = document.getElementById('syncBtn');
+
+  function parseJwt(token) {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      return JSON.parse(jsonPayload);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isTokenValid(token) {
+    if (!token) return false;
+    const payload = parseJwt(token);
+    if (!payload || !payload.exp) return false;
+    // Require at least 60 seconds remaining before expiration
+    return (payload.exp * 1000) > (Date.now() + 60000);
+  }
+
+  function showAuthError(message) {
+    if (!message) {
+      authError.textContent = '';
+      authError.classList.remove('visible');
+      return;
+    }
+    authError.textContent = message;
+    authError.classList.add('visible');
+  }
+
+  function showSignedInUI(token) {
+    idToken = token;
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    const payload = parseJwt(token);
+    userEmailLabel.textContent = payload && payload.email ? payload.email : 'Signed in';
+    showAuthError('');
+    authScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    loadRoster();
+  }
+
+  function signOutGoogle(reasonMessage = '') {
+    idToken = null;
+    roster = [];
+    armedCol = null;
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (window.google && google.accounts && google.accounts.id) {
+      google.accounts.id.disableAutoSelect();
+    }
+    appShell.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+    showAuthError(reasonMessage);
+  }
+
+  function handleCredentialResponse(response) {
+    if (!response || !response.credential) {
+      showAuthError('Google sign-in did not return credentials. Please try again.');
+      return;
+    }
+    showSignedInUI(response.credential);
+  }
+
+  function initGoogleAuth() {
+    if (GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_CLIENT_ID')) {
+      showAuthError('Setup required: Add your Google OAuth Client ID in index.html.');
+      return;
+    }
+
+    if (!window.google || !google.accounts || !google.accounts.id) {
+      setTimeout(initGoogleAuth, 150);
+      return;
+    }
+
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleCredentialResponse,
+      auto_select: false,
+      ux_mode: 'popup'
+    });
+
+    google.accounts.id.renderButton(
+      document.getElementById('googleBtnContainer'),
+      {
+        theme: 'outline',
+        size: 'large',
+        type: 'standard',
+        shape: 'pill',
+        text: 'signin_with',
+        width: 280
+      }
+    );
+
+    const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (isTokenValid(savedToken)) {
+      showSignedInUI(savedToken);
+    }
+  }
 
   searchInput.addEventListener('input', () => {
     armedCol = null;
@@ -324,12 +547,24 @@
   }
 
   async function loadRoster() {
+    if (!isTokenValid(idToken)) {
+      signOutGoogle('Your Google session expired. Please sign in again.');
+      return;
+    }
+
     armedCol = null;
     syncBtn.disabled = true;
     syncBtn.textContent = 'Syncing...';
     try {
-      const res = await fetch(SCRIPT_URL);
+      const url = `${SCRIPT_URL}?idToken=${encodeURIComponent(idToken)}`;
+      const res = await fetch(url);
       const json = await res.json();
+
+      if (json.status === 'unauthorized') {
+        signOutGoogle(json.message || 'Access denied for this Google account.');
+        return;
+      }
+
       if (json.status === 'success') {
         roster = json.data;
         render();
@@ -427,6 +662,11 @@
   }
 
   async function togglePersonStatus(person) {
+    if (!isTokenValid(idToken)) {
+      signOutGoogle('Your Google session expired. Please sign in again.');
+      return;
+    }
+
     const previousStatus = person.status;
     const newStatus = previousStatus === 'signed out' ? 'signed in' : 'signed out';
 
@@ -439,11 +679,20 @@
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
+          idToken: idToken,
           col: person.col,
           newStatus: newStatus
         })
       });
       const json = await res.json();
+
+      if (json.status === 'unauthorized') {
+        person.status = previousStatus;
+        render();
+        signOutGoogle(json.message || 'Access denied for this Google account.');
+        return;
+      }
+
       if (json.status !== 'success') throw new Error(json.message);
     } catch (err) {
       person.status = previousStatus;
@@ -457,7 +706,7 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  loadRoster();
+  window.addEventListener('DOMContentLoaded', initGoogleAuth);
 </script>
 </body>
 </html>
