@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Staff Check-In</title>
+  <title>Aerospace Elementary — Staff Check-In</title>
 
   <!-- iPad PWA / Add to Home Screen Config -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,9 +20,13 @@
       --bg: #f2f2f7;
       --card: #ffffff;
       --primary: #007aff;
+      --primary-dark: #0056b3;
+      --navy: #0f294a;
+      --navy-accent: #1c4587;
       --green: #34c759;
       --green-bg: #e8f8ed;
-      --orange: #ff9500;
+      --amber: #ff9500;
+      --amber-bg: #fff6e6;
       --red: #ff3b30;
       --text: #1c1c1e;
       --muted: #6e6e73;
@@ -44,7 +48,11 @@
       overflow: hidden;
     }
 
-    /* Google Sign-In Gate */
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==================== 1. GOOGLE SIGN-IN GATE ==================== */
     .auth-screen {
       position: fixed;
       inset: 0;
@@ -56,32 +64,29 @@
       z-index: 100;
     }
 
-    .auth-screen.hidden {
-      display: none;
-    }
-
     .auth-card {
       width: 100%;
-      max-width: 400px;
+      max-width: 420px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 32px 28px;
+      border-radius: 22px;
+      padding: 36px 28px;
       text-align: center;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
     }
 
     .auth-card h1 {
       margin: 0 0 8px;
       font-size: 26px;
       font-weight: 700;
+      color: var(--navy);
     }
 
     .auth-card p {
       margin: 0 0 24px;
       font-size: 15px;
       color: var(--muted);
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     .google-btn-wrap {
@@ -105,222 +110,212 @@
       display: block;
     }
 
-    /* Main App Shell */
+    /* ==================== SHARED TOP BAR ==================== */
     .app-shell {
       display: flex;
       flex-direction: column;
       height: 100%;
-      max-width: 1024px;
-      margin: 0 auto;
+      width: 100%;
     }
 
-    .app-shell.hidden {
-      display: none;
-    }
-
-    header {
-      padding: 16px 20px 12px;
+    .top-bar {
+      padding: 12px 20px;
       background: var(--card);
       border-bottom: 1px solid var(--border);
       display: flex;
-      flex-direction: column;
-      gap: 12px;
-      z-index: 10;
-    }
-
-    .user-bar {
-      display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .user-email {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-weight: 500;
-    }
-
-    .signout-btn {
-      padding: 6px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--red);
-      cursor: pointer;
+      gap: 12px;
       flex-shrink: 0;
     }
 
-    .top-row {
+    .user-email {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .top-actions {
       display: flex;
-      gap: 12px;
       align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
     }
 
-    #searchInput {
-      flex: 1;
-      padding: 12px 16px;
-      font-size: 17px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      outline: none;
-    }
-
-    #searchInput:focus {
-      border-color: var(--primary);
-      background: #fff;
-    }
-
-    .sync-btn {
-      padding: 12px 18px;
-      font-size: 16px;
+    .nav-btn {
+      padding: 7px 13px;
+      font-size: 13px;
       font-weight: 600;
-      border-radius: 12px;
-      border: none;
+      border-radius: 9px;
+      border: 1px solid var(--border);
       background: var(--bg);
       color: var(--primary);
       cursor: pointer;
     }
 
-    .sync-btn:disabled {
+    .nav-btn:disabled {
       opacity: 0.5;
     }
 
-    /* Single Sliding Toggle Button */
-    .toggle-container {
-      display: flex;
-      background: var(--bg);
-      border-radius: 12px;
-      padding: 4px;
-      position: relative;
-      cursor: pointer;
-      user-select: none;
+    .nav-btn.danger {
+      color: var(--red);
     }
 
-    .toggle-pill {
-      position: absolute;
-      top: 4px;
-      left: 4px;
-      width: calc(50% - 4px);
-      height: calc(100% - 8px);
-      background: var(--card);
-      border-radius: 9px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-      transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-    }
-
-    .toggle-container.show-signed-in .toggle-pill {
-      transform: translateX(100%);
-    }
-
-    .toggle-label {
+    /* ==================== 2. SINGLE-USER CHECK-IN VIEW ==================== */
+    .checkin-view {
       flex: 1;
-      text-align: center;
-      padding: 10px 0;
-      font-size: 16px;
-      font-weight: 600;
-      z-index: 1;
-      color: var(--muted);
-      transition: color 0.25s;
-    }
-
-    .toggle-container:not(.show-signed-in) .toggle-label.out-label,
-    .toggle-container.show-signed-in .toggle-label.in-label {
-      color: var(--text);
-    }
-
-    /* Sliding Two-Pane Viewport */
-    .viewport {
-      flex: 1;
-      overflow: hidden;
-      position: relative;
-    }
-
-    .slider-track {
       display: flex;
-      width: 200%;
-      height: 100%;
-      transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
-    }
-
-    .slider-track.slide-right {
-      transform: translateX(-50%);
-    }
-
-    .pane {
-      width: 50%;
-      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
       overflow-y: auto;
-      padding: 20px;
-      -webkit-overflow-scrolling: touch;
+      gap: 22px;
     }
 
-    .grid {
+    .checkin-container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Live Time vs Contracted Time Card */
+    .time-comparison-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 14px;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
     }
 
-    /* Person Card Button */
+    .time-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 8px;
+    }
+
+    .time-block:first-child {
+      border-right: 1px solid var(--border);
+    }
+
+    .time-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .time-value {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .time-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Single Staff Member Tile */
     .person-btn {
       position: relative;
+      width: 100%;
       background: var(--card);
       border: 2px solid var(--border);
-      border-radius: 14px;
-      padding: 20px 16px;
-      min-height: 98px;
+      border-radius: 22px;
+      padding: 36px 24px;
+      min-height: 190px;
       text-align: center;
       cursor: pointer;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
       transition: transform 0.12s, background-color 0.2s, border-color 0.2s;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 8px;
       overflow: hidden;
     }
 
     .person-btn:active {
-      transform: scale(0.97);
+      transform: scale(0.985);
     }
 
-    /* Armed / Selected State: Turns Green */
     .person-btn.armed {
       background: var(--green-bg);
       border-color: var(--green);
     }
 
+    .status-pill {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .status-pill.out {
+      background: var(--amber-bg);
+      color: #b25e00;
+    }
+
+    .status-pill.in {
+      background: var(--green-bg);
+      color: #197a32;
+    }
+
     .last-name {
-      font-size: 20px;
+      font-size: 32px;
       font-weight: 700;
       color: #000000;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
     .first-name {
-      font-size: 15px;
+      font-size: 20px;
       font-weight: 400;
-      color: #7c7c80;
+      color: var(--muted);
       line-height: 1.2;
     }
 
-    /* Confirmation Button Overlay */
+    .tap-hint {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    /* Confirmation Overlay */
     .confirm-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(52, 199, 89, 0.22);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
+      background: rgba(52, 199, 89, 0.24);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 10px;
       z-index: 2;
       animation: popIn 0.15s ease-out;
     }
@@ -329,77 +324,293 @@
       background: var(--green);
       color: #ffffff;
       border: none;
-      border-radius: 10px;
-      padding: 12px 22px;
-      font-size: 17px;
+      border-radius: 14px;
+      padding: 16px 34px;
+      font-size: 21px;
       font-weight: 700;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
       cursor: pointer;
     }
 
     .confirm-action-btn:active {
-      transform: scale(0.95);
+      transform: scale(0.96);
+    }
+
+    .confirm-cancel-hint {
+      font-size: 13px;
+      font-weight: 600;
+      color: #145224;
     }
 
     @keyframes popIn {
-      from { opacity: 0; transform: scale(0.92); }
+      from { opacity: 0; transform: scale(0.94); }
       to { opacity: 1; transform: scale(1); }
     }
 
-    .status-msg {
+    .status-banner {
+      text-align: center;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .status-banner.success {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: #155724;
+    }
+
+    .status-banner.error {
+      background: #ffeceb;
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* ==================== 3. WELCOME DASHBOARD VIEW ==================== */
+    .welcome-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .welcome-banner {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy-accent) 100%);
+      color: #ffffff;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 4px 16px rgba(15, 41, 74, 0.18);
+      flex-shrink: 0;
+      z-index: 5;
+    }
+
+    .banner-main {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .banner-title {
+      margin: 0;
+      font-size: clamp(20px, 2.8vw, 30px);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .banner-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: clamp(15px, 1.8vw, 19px);
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .schedule-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: clamp(14px, 1.6vw, 17px);
+      letter-spacing: 0.02em;
+    }
+
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .banner-btn {
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .banner-btn:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .welcome-viewport {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 18px 20px 24px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .welcome-grid {
+      display: grid;
+      gap: 16px;
+      width: 100%;
+      align-content: start;
+    }
+
+    .info-tile {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .info-tile.daily-tile {
+      border-left: 5px solid var(--primary);
+    }
+
+    .info-tile.persistent-tile {
+      border-left: 5px solid var(--navy-accent);
+    }
+
+    .info-tile-text {
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .info-tile-link {
+      color: var(--primary);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      line-height: 1.35;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .info-tile-link:hover {
+      color: var(--primary-dark);
+    }
+
+    .link-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e8f2ff;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .empty-welcome {
       text-align: center;
       color: var(--muted);
-      margin-top: 40px;
-      font-size: 17px;
+      font-size: 18px;
+      padding: 48px 20px;
       grid-column: 1 / -1;
+    }
+
+    @media (max-width: 480px) {
+      .time-value {
+        font-size: 21px;
+      }
+      .last-name {
+        font-size: 27px;
+      }
     }
   </style>
 </head>
 <body>
 
-<!-- Sign-In Overlay -->
+<!-- 1. Google Sign-In Gate -->
 <div class="auth-screen" id="authScreen">
   <div class="auth-card">
-    <h1>Staff Check-In</h1>
-    <p>Sign in with your authorized Google account to access the staff roster.</p>
+    <h1>Aerospace Elementary</h1>
+    <p>Sign in with your authorized Google account to access your staff check-in tile.</p>
     <div class="google-btn-wrap" id="googleBtnContainer"></div>
     <div class="auth-error" id="authError"></div>
   </div>
 </div>
 
-<!-- Main Check-In Interface -->
+<!-- Main Authenticated Shell -->
 <div class="app-shell hidden" id="appShell">
-  <header>
-    <div class="user-bar">
-      <span class="user-email" id="userEmailLabel">Signed in</span>
-      <button class="signout-btn" onclick="signOutGoogle()">Sign Out</button>
-    </div>
-
-    <div class="top-row">
-      <input type="search" id="searchInput" placeholder="Filter by first or last name..." autocomplete="off" />
-      <button class="sync-btn" id="syncBtn" onclick="loadRoster()">Sync</button>
-    </div>
-
-    <div class="toggle-container" id="viewToggle" onclick="toggleView()">
-      <div class="toggle-pill"></div>
-      <div class="toggle-label out-label">Signed Out (<span id="outCount">0</span>)</div>
-      <div class="toggle-label in-label">Signed In (<span id="inCount">0</span>)</div>
-    </div>
-  </header>
-
-  <div class="viewport">
-    <div class="slider-track" id="sliderTrack">
-      <section class="pane">
-        <div class="grid" id="signedOutGrid">
-          <div class="status-msg">Loading staff list...</div>
-        </div>
-      </section>
-
-      <section class="pane">
-        <div class="grid" id="signedInGrid"></div>
-      </section>
+  <div class="top-bar">
+    <span class="user-email" id="userEmailLabel">Signed in</span>
+    <div class="top-actions">
+      <button class="nav-btn hidden" id="toWelcomeBtn" onclick="showWelcomeScreen()">Welcome Board</button>
+      <button class="nav-btn" id="syncBtn" onclick="loadUserRecord()">Refresh</button>
+      <button class="nav-btn danger" onclick="signOutGoogle()">Sign Out</button>
     </div>
   </div>
+
+  <!-- 2. Single-User Check-In / Check-Out Screen -->
+  <main class="checkin-view" id="checkinView">
+    <div class="checkin-container" id="checkinContainer">
+      <!-- Live Current Time beside Contracted Start/End Time -->
+      <div class="time-comparison-card" id="timeComparisonCard">
+        <div class="time-block">
+          <div class="time-label">Current Time</div>
+          <div class="time-value" id="liveClockTime">--:--:--</div>
+          <div class="time-sub" id="liveClockDate"></div>
+        </div>
+        <div class="time-block">
+          <div class="time-label" id="contractTimeLabel">Contracted Start</div>
+          <div class="time-value" id="contractTimeValue">--:--</div>
+          <div class="time-sub" id="contractTimeSub">Scheduled shift</div>
+        </div>
+      </div>
+
+      <!-- Single User Tile Mount -->
+      <div id="singleTileMount">
+        <div class="status-banner">Loading your check-in tile...</div>
+      </div>
+
+      <div class="status-banner hidden" id="actionFeedbackBanner"></div>
+    </div>
+  </main>
+
+  <!-- 3. Post-Sign-In Welcome Screen -->
+  <section class="welcome-view hidden" id="welcomeView">
+    <div class="welcome-banner" id="welcomeBanner">
+      <div class="banner-main">
+        <h1 class="banner-title">Welcome to another day at Aerospace Elementary</h1>
+        <div class="banner-meta">
+          <span id="welcomeDateLabel"></span>
+          <span class="schedule-badge hidden" id="welcomeScheduleBadge"></span>
+        </div>
+      </div>
+      <div class="banner-actions">
+        <button class="banner-btn" onclick="showCheckinScreen()">My Check-In Tile</button>
+      </div>
+    </div>
+
+    <div class="welcome-viewport" id="welcomeViewport">
+      <div class="welcome-grid" id="welcomeGrid"></div>
+    </div>
+  </section>
 </div>
 
 <script>
@@ -408,21 +619,55 @@
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
   let idToken = null;
-  let roster = [];
-  let showingSignedIn = false;
-  let armedCol = null;
+  let currentUser = null;
+  let welcomeInfo = null;
+  let isArmed = false;
+  let clockInterval = null;
 
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
   const appShell = document.getElementById('appShell');
   const userEmailLabel = document.getElementById('userEmailLabel');
-  const searchInput = document.getElementById('searchInput');
-  const viewToggle = document.getElementById('viewToggle');
-  const sliderTrack = document.getElementById('sliderTrack');
-  const signedOutGrid = document.getElementById('signedOutGrid');
-  const signedInGrid = document.getElementById('signedInGrid');
   const syncBtn = document.getElementById('syncBtn');
+  const toWelcomeBtn = document.getElementById('toWelcomeBtn');
 
+  const checkinView = document.getElementById('checkinView');
+  const singleTileMount = document.getElementById('singleTileMount');
+  const actionFeedbackBanner = document.getElementById('actionFeedbackBanner');
+  const contractTimeLabel = document.getElementById('contractTimeLabel');
+  const contractTimeValue = document.getElementById('contractTimeValue');
+  const contractTimeSub = document.getElementById('contractTimeSub');
+
+  const welcomeView = document.getElementById('welcomeView');
+  const welcomeDateLabel = document.getElementById('welcomeDateLabel');
+  const welcomeScheduleBadge = document.getElementById('welcomeScheduleBadge');
+  const welcomeViewport = document.getElementById('welcomeViewport');
+  const welcomeGrid = document.getElementById('welcomeGrid');
+
+  /* ==================== LIVE CLOCK ==================== */
+  function updateLiveClock() {
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    const dateStr = now.toLocaleDateString([], {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric'
+    });
+    document.getElementById('liveClockTime').textContent = timeStr;
+    document.getElementById('liveClockDate').textContent = dateStr;
+  }
+
+  function startLiveClock() {
+    updateLiveClock();
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = setInterval(updateLiveClock, 1000);
+  }
+
+  /* ==================== GOOGLE AUTH ==================== */
   function parseJwt(token) {
     try {
       const base64Url = token.split('.')[1];
@@ -443,7 +688,6 @@
     if (!token) return false;
     const payload = parseJwt(token);
     if (!payload || !payload.exp) return false;
-    // Require at least 60 seconds remaining before expiration
     return (payload.exp * 1000) > (Date.now() + 60000);
   }
 
@@ -465,13 +709,16 @@
     showAuthError('');
     authScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
-    loadRoster();
+    startLiveClock();
+    showCheckinScreen();
+    loadUserRecord();
   }
 
   function signOutGoogle(reasonMessage = '') {
     idToken = null;
-    roster = [];
-    armedCol = null;
+    currentUser = null;
+    welcomeInfo = null;
+    isArmed = false;
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     if (window.google && google.accounts && google.accounts.id) {
       google.accounts.id.disableAutoSelect();
@@ -490,11 +737,6 @@
   }
 
   function initGoogleAuth() {
-    if (GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_CLIENT_ID')) {
-      showAuthError('Setup required: Add your Google OAuth Client ID in index.html.');
-      return;
-    }
-
     if (!window.google || !google.accounts || !google.accounts.id) {
       setTimeout(initGoogleAuth, 150);
       return;
@@ -525,38 +767,47 @@
     }
   }
 
-  searchInput.addEventListener('input', () => {
-    armedCol = null;
-    render();
-  });
+  /* ==================== VIEW SWITCHING ==================== */
+  function showCheckinScreen() {
+    isArmed = false;
+    welcomeView.classList.add('hidden');
+    checkinView.classList.remove('hidden');
+    if (currentUser && currentUser.status === 'signed in') {
+      toWelcomeBtn.classList.remove('hidden');
+    } else {
+      toWelcomeBtn.classList.add('hidden');
+    }
+    renderUserTile();
+  }
 
-  // Tap anywhere outside a person card to cancel the confirmation overlay
+  function showWelcomeScreen() {
+    isArmed = false;
+    checkinView.classList.add('hidden');
+    welcomeView.classList.remove('hidden');
+    toWelcomeBtn.classList.add('hidden');
+    renderWelcomeScreen();
+  }
+
   document.addEventListener('click', (e) => {
-    if (armedCol !== null && !e.target.closest('.person-btn')) {
-      armedCol = null;
-      render();
+    if (isArmed && !e.target.closest('.person-btn')) {
+      isArmed = false;
+      renderUserTile();
     }
   });
 
-  function toggleView() {
-    armedCol = null;
-    showingSignedIn = !showingSignedIn;
-    viewToggle.classList.toggle('show-signed-in', showingSignedIn);
-    sliderTrack.classList.toggle('slide-right', showingSignedIn);
-    render();
-  }
-
-  async function loadRoster() {
+  /* ==================== FETCH SINGLE USER & WELCOME DATA ==================== */
+  async function loadUserRecord() {
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
     }
 
-    armedCol = null;
+    isArmed = false;
     syncBtn.disabled = true;
     syncBtn.textContent = 'Syncing...';
+
     try {
-      const url = `${SCRIPT_URL}?idToken=${encodeURIComponent(idToken)}`;
+      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}`;
       const res = await fetch(url);
       const json = await res.json();
 
@@ -565,114 +816,113 @@
         return;
       }
 
+      if (json.status === 'not_found') {
+        currentUser = null;
+        singleTileMount.innerHTML = `<div class="status-banner error">${escapeHtml(json.message)}</div>`;
+        return;
+      }
+
       if (json.status === 'success') {
-        roster = json.data;
-        render();
+        currentUser = json.user;
+        welcomeInfo = json.welcomeInfo || null;
+        if (!welcomeView.classList.contains('hidden')) {
+          renderWelcomeScreen();
+        } else {
+          showCheckinScreen();
+        }
       } else {
         throw new Error(json.message || 'Unknown error');
       }
     } catch (err) {
-      signedOutGrid.innerHTML = `<div class="status-msg">Could not load spreadsheet: ${err.message}</div>`;
+      singleTileMount.innerHTML = `<div class="status-banner error">Could not load your record: ${escapeHtml(err.message)}</div>`;
       console.error(err);
     } finally {
       syncBtn.disabled = false;
-      syncBtn.textContent = 'Sync';
+      syncBtn.textContent = 'Refresh';
     }
   }
 
-  function sortByLastName(a, b) {
-    const lastCompare = a.lastName.localeCompare(b.lastName, undefined, { sensitivity: 'base' });
-    if (lastCompare !== 0) return lastCompare;
-    return a.firstName.localeCompare(b.firstName, undefined, { sensitivity: 'base' });
-  }
+  /* ==================== RENDER SINGLE USER TILE ==================== */
+  function renderUserTile() {
+    if (!currentUser) return;
 
-  function render() {
-    const query = searchInput.value.trim().toLowerCase();
+    const isSignedIn = currentUser.status === 'signed in';
 
-    const filtered = roster
-      .filter(person => {
-        if (!query) return true;
-        return (
-          person.firstName.toLowerCase().includes(query) ||
-          person.lastName.toLowerCase().includes(query) ||
-          `${person.firstName} ${person.lastName}`.toLowerCase().includes(query)
-        );
-      })
-      .sort(sortByLastName);
-
-    const signedOutPeople = filtered.filter(p => p.status === 'signed out');
-    const signedInPeople = filtered.filter(p => p.status === 'signed in');
-
-    document.getElementById('outCount').textContent = signedOutPeople.length;
-    document.getElementById('inCount').textContent = signedInPeople.length;
-
-    renderGrid(signedOutGrid, signedOutPeople, 'No signed-out staff match.');
-    renderGrid(signedInGrid, signedInPeople, 'No signed-in staff match.');
-  }
-
-  function renderGrid(container, list, emptyText) {
-    container.innerHTML = '';
-    if (list.length === 0) {
-      container.innerHTML = `<div class="status-msg">${emptyText}</div>`;
-      return;
+    // Show Contracted Start Time when signing in, or Contracted End Time when signing out
+    if (isSignedIn) {
+      contractTimeLabel.textContent = 'Contracted End';
+      contractTimeValue.textContent = currentUser.endTime || '3:30 PM';
+      contractTimeSub.textContent = 'When signing out';
+      toWelcomeBtn.classList.remove('hidden');
+    } else {
+      contractTimeLabel.textContent = 'Contracted Start';
+      contractTimeValue.textContent = currentUser.startTime || '7:30 AM';
+      contractTimeSub.textContent = 'When signing in';
+      toWelcomeBtn.classList.add('hidden');
     }
 
-    list.forEach(person => {
-      const isArmed = armedCol === person.col;
-      const isSignedIn = person.status === 'signed in';
-      const promptLabel = isSignedIn ? 'Sign out?' : 'Sign in?';
+    const promptLabel = isSignedIn ? 'Sign out?' : 'Sign in?';
+    const statusText = isSignedIn ? 'Currently Signed In' : 'Currently Signed Out';
+    const hintText = isSignedIn ? 'Tap tile to sign out' : 'Tap tile to sign in';
 
-      const card = document.createElement('div');
-      card.className = `person-btn${isArmed ? ' armed' : ''}`;
-      card.setAttribute('role', 'button');
-      card.setAttribute('tabindex', '0');
+    singleTileMount.innerHTML = '';
 
-      card.innerHTML = `
-        <div class="last-name">${person.lastName}</div>
-        <div class="first-name">${person.firstName}</div>
-      `;
+    const card = document.createElement('div');
+    card.className = `person-btn${isArmed ? ' armed' : ''}`;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
 
-      // Tapping the card arms/disarms the green confirmation state
-      card.onclick = (e) => {
+    card.innerHTML = `
+      <span class="status-pill ${isSignedIn ? 'in' : 'out'}">${statusText}</span>
+      <div class="last-name">${escapeHtml(currentUser.lastName)}</div>
+      <div class="first-name">${escapeHtml(currentUser.firstName)}</div>
+      <div class="tap-hint">${hintText}</div>
+    `;
+
+    card.onclick = (e) => {
+      e.stopPropagation();
+      isArmed = !isArmed;
+      renderUserTile();
+    };
+
+    if (isArmed) {
+      const overlay = document.createElement('div');
+      overlay.className = 'confirm-overlay';
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'confirm-action-btn';
+      confirmBtn.textContent = promptLabel;
+      confirmBtn.onclick = (e) => {
         e.stopPropagation();
-        armedCol = isArmed ? null : person.col;
-        render();
+        isArmed = false;
+        toggleMyStatus();
       };
 
-      // If armed, render the "Sign in?" or "Sign out?" button overlay
-      if (isArmed) {
-        const overlay = document.createElement('div');
-        overlay.className = 'confirm-overlay';
+      const cancelHint = document.createElement('div');
+      cancelHint.className = 'confirm-cancel-hint';
+      cancelHint.textContent = 'Tap outside to cancel';
 
-        const confirmBtn = document.createElement('button');
-        confirmBtn.className = 'confirm-action-btn';
-        confirmBtn.textContent = promptLabel;
-        confirmBtn.onclick = (e) => {
-          e.stopPropagation();
-          armedCol = null;
-          togglePersonStatus(person);
-        };
+      overlay.appendChild(confirmBtn);
+      overlay.appendChild(cancelHint);
+      card.appendChild(overlay);
+    }
 
-        overlay.appendChild(confirmBtn);
-        card.appendChild(overlay);
-      }
-
-      container.appendChild(card);
-    });
+    singleTileMount.appendChild(card);
   }
 
-  async function togglePersonStatus(person) {
+  async function toggleMyStatus() {
+    if (!currentUser) return;
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
     }
 
-    const previousStatus = person.status;
+    const previousStatus = currentUser.status;
     const newStatus = previousStatus === 'signed out' ? 'signed in' : 'signed out';
 
-    // Optimistic UI update so iPad tap feels instant
-    person.status = newStatus;
-    render();
+    currentUser.status = newStatus;
+    actionFeedbackBanner.classList.add('hidden');
+    renderUserTile();
 
     try {
       const res = await fetch(SCRIPT_URL, {
@@ -680,26 +930,284 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           idToken: idToken,
-          col: person.col,
+          col: currentUser.col,
           newStatus: newStatus
         })
       });
       const json = await res.json();
 
       if (json.status === 'unauthorized') {
-        person.status = previousStatus;
-        render();
+        currentUser.status = previousStatus;
+        renderUserTile();
         signOutGoogle(json.message || 'Access denied for this Google account.');
         return;
       }
 
-      if (json.status !== 'success') throw new Error(json.message);
+      if (json.status !== 'success') {
+        throw new Error(json.message || 'Update failed');
+      }
+
+      if (json.welcomeInfo) {
+        welcomeInfo = json.welcomeInfo;
+      }
+
+      if (newStatus === 'signed in') {
+        showWelcomeScreen();
+      } else {
+        const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        actionFeedbackBanner.textContent = `Signed out at ${nowStr}. Have a great rest of your day!`;
+        actionFeedbackBanner.className = 'status-banner success';
+        renderUserTile();
+      }
     } catch (err) {
-      person.status = previousStatus;
-      render();
-      alert(`Failed to update ${person.firstName} ${person.lastName}. Check connection and try again.`);
+      currentUser.status = previousStatus;
+      renderUserTile();
+      actionFeedbackBanner.textContent = `Failed to update status: ${err.message}`;
+      actionFeedbackBanner.className = 'status-banner error';
       console.error(err);
     }
+  }
+
+  /* ==================== WELCOME SCREEN & DYNAMIC TILE SIZING ==================== */
+  function parseCellContent(tileItem) {
+    const raw = String(tileItem.raw || '').trim();
+    const delimiter = ' - ';
+    const sepIndex = raw.indexOf(delimiter);
+
+    if (sepIndex !== -1) {
+      const mainText = raw.slice(0, sepIndex).trim();
+      const rawLink = raw.slice(sepIndex + delimiter.length).trim();
+      const href = normalizeUrl(rawLink);
+      return {
+        text: mainText || raw,
+        url: href,
+        source: tileItem.source || 'daily'
+      };
+    }
+
+    if (tileItem.richUrl) {
+      return {
+        text: raw,
+        url: normalizeUrl(tileItem.richUrl),
+        source: tileItem.source || 'daily'
+      };
+    }
+
+    return {
+      text: raw,
+      url: '',
+      source: tileItem.source || 'daily'
+    };
+  }
+
+  function normalizeUrl(rawUrl) {
+    if (!rawUrl) return '';
+    if (/^(https?:\/\/|mailto:|tel:|\/)/i.test(rawUrl)) {
+      return rawUrl;
+    }
+    return 'https://' + rawUrl;
+  }
+
+  function formatScheduleDesignation(rawVal) {
+    const clean = String(rawVal || '').trim();
+    if (!clean) return '';
+    if (/^(day|schedule)\b/i.test(clean)) return clean;
+    return `Day ${clean}`;
+  }
+
+  function renderWelcomeScreen() {
+    const fallbackDate = new Date().toLocaleDateString([], {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric'
+    });
+
+    welcomeDateLabel.textContent = (welcomeInfo && welcomeInfo.dateFormatted)
+      ? welcomeInfo.dateFormatted
+      : fallbackDate;
+
+    const designation = welcomeInfo ? formatScheduleDesignation(welcomeInfo.scheduleDesignation) : '';
+    if (designation) {
+      welcomeScheduleBadge.textContent = designation;
+      welcomeScheduleBadge.classList.remove('hidden');
+    } else {
+      welcomeScheduleBadge.textContent = '';
+      welcomeScheduleBadge.classList.add('hidden');
+    }
+
+    const rawTiles = (welcomeInfo && Array.isArray(welcomeInfo.tiles)) ? welcomeInfo.tiles : [];
+    const parsedTiles = rawTiles
+      .map(parseCellContent)
+      .filter(t => t.text.length > 0);
+
+    welcomeGrid.innerHTML = '';
+
+    if (parsedTiles.length === 0) {
+      welcomeGrid.style.gridTemplateColumns = '1fr';
+      welcomeGrid.innerHTML = `<div class="empty-welcome">No announcements or schedule notes posted for today.</div>`;
+      return;
+    }
+
+    parsedTiles.forEach(item => {
+      const tile = document.createElement('article');
+      tile.className = `info-tile ${item.source === 'persistent' ? 'persistent-tile' : 'daily-tile'}`;
+      tile.dataset.charLen = String(item.text.length);
+      tile.dataset.hasLink = item.url ? '1' : '0';
+
+      if (item.url) {
+        const anchor = document.createElement('a');
+        anchor.className = 'info-tile-link';
+        anchor.href = item.url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.textContent = item.text;
+
+        const badge = document.createElement('span');
+        badge.className = 'link-pill';
+        badge.textContent = 'Open Link ↗';
+        anchor.appendChild(badge);
+
+        tile.appendChild(anchor);
+      } else {
+        const textDiv = document.createElement('div');
+        textDiv.className = 'info-tile-text';
+        textDiv.textContent = item.text;
+        tile.appendChild(textDiv);
+      }
+
+      welcomeGrid.appendChild(tile);
+    });
+
+    requestAnimationFrame(layoutWelcomeTiles);
+  }
+
+  /**
+   * Dynamically adjusts tile dimensions, column spans, and typography based on:
+   * 1. Each tile's content length
+   * 2. Window/viewport width and height
+   * 3. Total combined area of all tiles (scrolling vertically if total area exceeds viewport)
+   */
+  function layoutWelcomeTiles() {
+    if (welcomeView.classList.contains('hidden')) return;
+
+    const tiles = Array.from(welcomeGrid.querySelectorAll('.info-tile'));
+    if (tiles.length === 0) return;
+
+    const styles = getComputedStyle(welcomeViewport);
+    const padX = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+    const padY = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+    const availW = Math.max(260, welcomeViewport.clientWidth - padX);
+    const availH = Math.max(220, welcomeViewport.clientHeight - padY);
+    const gap = 16;
+
+    // 1. Compute content weight for each tile
+    const weights = tiles.map(tile => {
+      const len = Number(tile.dataset.charLen || 20);
+      const hasLink = tile.dataset.hasLink === '1';
+      return Math.max(40, len + (hasLink ? 28 : 0));
+    });
+
+    const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+    const avgWeight = totalWeight / tiles.length;
+
+    // 2. Determine optimal column count based on window width & tile count
+    const minTileWidth = availW < 540 ? availW : 250;
+    const maxColsByWidth = Math.max(1, Math.floor((availW + gap) / (minTileWidth + gap)));
+    const maxCols = Math.min(4, maxColsByWidth, tiles.length);
+
+    let bestCols = 1;
+    let bestScore = Infinity;
+
+    for (let c = 1; c <= maxCols; c++) {
+      const colW = (availW - gap * (c - 1)) / c;
+      // Assign column spans (1 or 2) for extra-long tiles when c >= 3
+      const spans = weights.map(w => (c >= 3 && w > avgWeight * 1.55) ? 2 : 1);
+      const totalSpanUnits = spans.reduce((s, sp) => s + sp, 0);
+      const estRows = Math.ceil(totalSpanUnits / c);
+      const estRowH = Math.max(115, (availH - gap * (estRows - 1)) / estRows);
+      const aspect = colW / estRowH;
+      // Prefer balanced aspect ratio (~1.6)
+      const score = Math.abs(Math.log(aspect / 1.6)) + (estRows > 4 ? (estRows - 4) * 0.25 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        bestCols = c;
+      }
+    }
+
+    welcomeGrid.style.gridTemplateColumns = `repeat(${bestCols}, minmax(0, 1fr))`;
+
+    // 3. Apply column spans and group tiles into visual rows
+    const rows = [];
+    let currentRow = [];
+    let currentSpanUsed = 0;
+
+    tiles.forEach((tile, idx) => {
+      const span = (bestCols >= 3 && weights[idx] > avgWeight * 1.55) ? 2 : 1;
+      tile.style.gridColumn = span > 1 ? `span ${span}` : 'span 1';
+
+      if (currentSpanUsed + span > bestCols && currentRow.length > 0) {
+        rows.push(currentRow);
+        currentRow = [];
+        currentSpanUsed = 0;
+      }
+      currentRow.push({ tile, weight: weights[idx], span });
+      currentSpanUsed += span;
+    });
+    if (currentRow.length > 0) rows.push(currentRow);
+
+    // 4. Calculate minimum readable height per row based on content weight & column width
+    const singleColWidth = (availW - gap * (bestCols - 1)) / bestCols;
+    const rowMinHeights = rows.map(row => {
+      return Math.max(...row.map(item => {
+        const effectiveW = singleColWidth * item.span - 44;
+        const charsPerLine = Math.max(14, Math.floor(effectiveW / 10));
+        const estLines = Math.ceil(item.weight / charsPerLine);
+        return Math.max(104, estLines * 26 + 52);
+      }));
+    });
+
+    const totalRequiredHeight =
+      rowMinHeights.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, rows.length - 1);
+
+    // 5. Compare combined area against window height:
+    //    - If all tiles fit, expand rows proportionally to fill the viewport cleanly.
+    //    - If total combined area exceeds the viewport, preserve readable sizes and let user scroll.
+    const fitsInViewport = totalRequiredHeight <= availH;
+    const extraHeight = fitsInViewport ? (availH - totalRequiredHeight) : 0;
+    const totalRowMin = rowMinHeights.reduce((sum, h) => sum + h, 0);
+
+    rows.forEach((row, rIdx) => {
+      const share = totalRowMin > 0 ? (rowMinHeights[rIdx] / totalRowMin) : (1 / rows.length);
+      const targetHeight = Math.round(rowMinHeights[rIdx] + extraHeight * share);
+
+      row.forEach(item => {
+        item.tile.style.minHeight = `${targetHeight}px`;
+
+        const tileArea = (singleColWidth * item.span) * targetHeight;
+        const densityFont = Math.sqrt(tileArea / Math.max(28, item.weight * 1.7));
+        const clampedFont = Math.max(16, Math.min(fitsInViewport ? 28 : 20, Math.round(densityFont)));
+
+        const textTarget = item.tile.querySelector('.info-tile-link, .info-tile-text');
+        if (textTarget) {
+          textTarget.style.fontSize = `${clampedFont}px`;
+        }
+      });
+    });
+  }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layoutWelcomeTiles, 80);
+  });
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   if ('serviceWorker' in navigator) {
