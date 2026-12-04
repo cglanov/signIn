@@ -52,7 +52,7 @@
       display: none !important;
     }
 
-    /* ==================== 1. GOOGLE SIGN-IN GATE ==================== */
+    /* ==================== 1. QR & GOOGLE SIGN-IN GATES ==================== */
     .auth-screen {
       position: fixed;
       inset: 0;
@@ -87,6 +87,23 @@
       font-size: 15px;
       color: var(--muted);
       line-height: 1.45;
+    }
+
+    .auth-card p.no-bottom-margin {
+      margin-bottom: 0;
+    }
+
+    .qr-badge {
+      display: inline-block;
+      margin-bottom: 14px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #e8f2ff;
+      color: var(--navy-accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
 
     .google-btn-wrap {
@@ -542,11 +559,22 @@
 </head>
 <body>
 
+<!-- 0. Lobby QR Scan Gate -->
+<div class="auth-screen" id="qrRequiredScreen">
+  <div class="auth-card">
+    <span class="qr-badge">Lobby Scan Required</span>
+    <h1>Aerospace Elementary</h1>
+    <p class="no-bottom-margin" id="qrRequiredMsg">
+      To check in or out, please scan the rotating QR code displayed on the lobby screen.
+    </p>
+  </div>
+</div>
+
 <!-- 1. Google Sign-In Gate -->
-<div class="auth-screen" id="authScreen">
+<div class="auth-screen hidden" id="authScreen">
   <div class="auth-card">
     <h1>Aerospace Elementary</h1>
-    <p>Sign in with your authorized Google account to access your staff check-in tile.</p>
+    <p>Sign in with your CREC Google account to access your staff check-in tile.</p>
     <div class="google-btn-wrap" id="googleBtnContainer"></div>
     <div class="auth-error" id="authError"></div>
   </div>
@@ -612,14 +640,19 @@
   const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzuBXmj7Ou8PMjbP298Rd4sX1qEgOBUJQRZHX46XQYVF2GfSxcNSVdKQGdKovsHCc4EHw/exec';
   const GOOGLE_CLIENT_ID = '56447461480-e0rhaeb801n32go88fkrnonf6gbcpj9s.apps.googleusercontent.com';
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
+  const QR_STEP_SECONDS = 30;
 
   let idToken = null;
+  let qrT = null;
+  let qrSig = null;
   let currentUser = null;
   let welcomeInfo = null;
   let isArmed = false;
   let clockInterval = null;
   let googleInitialized = false;
 
+  const qrRequiredScreen = document.getElementById('qrRequiredScreen');
+  const qrRequiredMsg = document.getElementById('qrRequiredMsg');
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
   const appShell = document.getElementById('appShell');
@@ -639,6 +672,54 @@
   const welcomeScheduleBadge = document.getElementById('welcomeScheduleBadge');
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
+
+  /* ==================== LOBBY QR GATE ==================== */
+  function captureAndValidateLobbyQr() {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('t');
+    const sig = (params.get('sig') || '').trim();
+
+    // Strip QR parameters from the browser address bar immediately so they cannot be bookmarked or shared
+    if (t !== null || sig) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    const step = Number(t);
+    if (!t || !Number.isInteger(step) || !sig) {
+      return {
+        valid: false,
+        reason: 'To check in or out, please scan the rotating QR code displayed on the lobby screen.'
+      };
+    }
+
+    // Broad sanity check for clearly expired links while letting the server enforce the exact clock window
+    const currentStep = Math.floor(Date.now() / 1000 / QR_STEP_SECONDS);
+    const stepAge = currentStep - step;
+    if (stepAge < -4 || stepAge > 5) {
+      return {
+        valid: false,
+        reason: 'This QR code has expired. Please scan the current QR code in the lobby.'
+      };
+    }
+
+    qrT = String(step);
+    qrSig = sig;
+    return { valid: true };
+  }
+
+  function showQrRequiredScreen(message) {
+    idToken = null;
+    qrT = null;
+    qrSig = null;
+    currentUser = null;
+    welcomeInfo = null;
+    isArmed = false;
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    appShell.classList.add('hidden');
+    authScreen.classList.add('hidden');
+    qrRequiredMsg.textContent = message || 'Please scan the rotating QR code displayed on the lobby screen.';
+    qrRequiredScreen.classList.remove('hidden');
+  }
 
   /* ==================== LIVE CLOCK ==================== */
   function updateLiveClock() {
@@ -698,11 +779,16 @@
   }
 
   function showSignedInUI(token) {
+    if (!qrT || !qrSig) {
+      showQrRequiredScreen('Please scan the rotating QR code displayed on the lobby screen.');
+      return;
+    }
     idToken = token;
     sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
     const payload = parseJwt(token);
     userEmailLabel.textContent = payload && payload.email ? payload.email : 'Signed in';
     showAuthError('');
+    qrRequiredScreen.classList.add('hidden');
     authScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
     startLiveClock();
@@ -718,6 +804,10 @@
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     if (window.google && google.accounts && google.accounts.id) {
       google.accounts.id.disableAutoSelect();
+    }
+    if (!qrT || !qrSig) {
+      showQrRequiredScreen(reasonMessage || 'Please scan the rotating QR code displayed on the lobby screen.');
+      return;
     }
     appShell.classList.add('hidden');
     authScreen.classList.remove('hidden');
@@ -744,7 +834,8 @@
         client_id: GOOGLE_CLIENT_ID,
         callback: handleCredentialResponse,
         auto_select: false,
-        ux_mode: 'popup'
+        ux_mode: 'popup',
+        hd: 'crec.org'
       });
 
       google.accounts.id.renderButton(
@@ -759,11 +850,6 @@
         }
       );
       googleInitialized = true;
-    }
-
-    const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
-    if (isTokenValid(savedToken)) {
-      showSignedInUI(savedToken);
     }
   }
 
@@ -797,6 +883,11 @@
 
   /* ==================== FETCH SINGLE USER & WELCOME DATA ==================== */
   async function loadUserRecord() {
+    if (!qrT || !qrSig) {
+      showQrRequiredScreen('Please scan the rotating QR code displayed on the lobby screen.');
+      return;
+    }
+
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -807,12 +898,17 @@
     syncBtn.textContent = 'Syncing...';
 
     try {
-      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}`;
+      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}&qrT=${encodeURIComponent(qrT)}&qrSig=${encodeURIComponent(qrSig)}`;
       const res = await fetch(url);
       const json = await res.json();
 
       if (json.status === 'unauthorized') {
-        signOutGoogle(json.message || 'Access denied for this Google account.');
+        const msg = json.message || 'Access denied for this Google account.';
+        if (/qr/i.test(msg)) {
+          showQrRequiredScreen(msg);
+        } else {
+          signOutGoogle(msg);
+        }
         return;
       }
 
@@ -912,6 +1008,11 @@
   async function toggleMyStatus() {
     if (!currentUser) return;
 
+    if (!qrT || !qrSig) {
+      showQrRequiredScreen('Please scan the rotating QR code displayed on the lobby screen.');
+      return;
+    }
+
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -930,6 +1031,8 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           idToken: idToken,
+          qrT: qrT,
+          qrSig: qrSig,
           col: currentUser.col,
           newStatus: newStatus
         })
@@ -939,7 +1042,12 @@
       if (json.status === 'unauthorized') {
         currentUser.status = previousStatus;
         renderUserTile();
-        signOutGoogle(json.message || 'Access denied for this Google account.');
+        const msg = json.message || 'Access denied for this Google account.';
+        if (/qr/i.test(msg)) {
+          showQrRequiredScreen(msg);
+        } else {
+          signOutGoogle(msg);
+        }
         return;
       }
 
@@ -1200,6 +1308,13 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    const qrCheck = captureAndValidateLobbyQr();
+    if (!qrCheck.valid) {
+      showQrRequiredScreen(qrCheck.reason);
+      return;
+    }
+    qrRequiredScreen.classList.add('hidden');
     authScreen.classList.remove('hidden');
     initGoogleAuth();
   });
