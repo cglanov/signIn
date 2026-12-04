@@ -658,7 +658,6 @@
     <p id="wifiGateMessage">Verifying that your device is on campus and connected to the school network.</p>
     <div class="allowed-wifi-list">
       <span class="wifi-pill">CREC Employee Wifi</span>
-      <span class="wifi-pill">CREC Guest Wifi</span>
     </div>
     <button class="primary-action-btn hidden" id="wifiRetryBtn" onclick="recheckWifiGate()">
       Check Wi-Fi Connection Again
@@ -750,7 +749,7 @@
       maxAccuracyMeters: 500
     },
     deniedMessage:
-      'You must be on the school premises signed in to the school Wi-Fi (CREC Employee Wifi or CREC Guest Wifi) in order to sign in.'
+      'You must be on the school premises signed in to the school Wi-Fi (CREC Employee Wifi) in order to sign in.'
   };
 
   let idToken = null;
