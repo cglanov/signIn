@@ -52,89 +52,6 @@
       display: none !important;
     }
 
-    /* ==================== 0. CAMPUS LOCATION & GEOFENCE GATE ==================== */
-    .location-screen {
-      position: fixed;
-      inset: 0;
-      background: var(--bg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      z-index: 200;
-    }
-
-    .location-card {
-      width: 100%;
-      max-width: 460px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 36px 28px;
-      text-align: center;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
-    }
-
-    .location-icon-badge {
-      width: 60px;
-      height: 60px;
-      margin: 0 auto 16px;
-      border-radius: 16px;
-      background: #ffeceb;
-      color: var(--red);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .location-icon-badge.checking {
-      background: #e8f2ff;
-      color: var(--primary);
-    }
-
-    .location-card h1 {
-      margin: 0 0 10px;
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--navy);
-    }
-
-    .location-card p {
-      margin: 0 0 22px;
-      font-size: 15px;
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .primary-action-btn {
-      width: 100%;
-      padding: 14px 20px;
-      border-radius: 12px;
-      border: none;
-      background: var(--primary);
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .primary-action-btn:disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-
-    .primary-action-btn:active:not(:disabled) {
-      background: var(--primary-dark);
-      transform: scale(0.99);
-    }
-
-    .location-diag {
-      margin-top: 16px;
-      font-size: 12px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
     /* ==================== 1. GOOGLE SIGN-IN GATE ==================== */
     .auth-screen {
       position: fixed;
@@ -625,26 +542,8 @@
 </head>
 <body>
 
-<!-- 0. Campus Location & Geofence Verification Gate -->
-<div class="location-screen" id="locationGateScreen">
-  <div class="location-card">
-    <div class="location-icon-badge checking" id="locationIconBadge" aria-hidden="true">
-      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-        <circle cx="12" cy="10" r="3"/>
-      </svg>
-    </div>
-    <h1 id="locationGateTitle">Checking Campus Location...</h1>
-    <p id="locationGateMessage">Verifying that your device is physically on the Aerospace Elementary campus.</p>
-    <button class="primary-action-btn hidden" id="locationRetryBtn" onclick="recheckLocationGate()">
-      Check Location Again
-    </button>
-    <div class="location-diag" id="locationDiagText"></div>
-  </div>
-</div>
-
 <!-- 1. Google Sign-In Gate -->
-<div class="auth-screen hidden" id="authScreen">
+<div class="auth-screen" id="authScreen">
   <div class="auth-card">
     <h1>Aerospace Elementary</h1>
     <p>Sign in with your authorized Google account to access your staff check-in tile.</p>
@@ -714,30 +613,12 @@
   const GOOGLE_CLIENT_ID = '56447461480-e0rhaeb801n32go88fkrnonf6gbcpj9s.apps.googleusercontent.com';
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
-  const GEOFENCE_CONFIG = {
-    enabled: true,
-    schoolLat: 41.639946589229474,
-    schoolLng: -72.65705528225415,
-    maxRadiusMeters: 120,
-    maxAccuracyMeters: 500,
-    deniedMessage:
-      'You must be physically on the school premises in order to sign in.'
-  };
-
   let idToken = null;
   let currentUser = null;
   let welcomeInfo = null;
   let isArmed = false;
   let clockInterval = null;
   let googleInitialized = false;
-  let detectedDistanceMeters = null;
-
-  const locationGateScreen = document.getElementById('locationGateScreen');
-  const locationIconBadge = document.getElementById('locationIconBadge');
-  const locationGateTitle = document.getElementById('locationGateTitle');
-  const locationGateMessage = document.getElementById('locationGateMessage');
-  const locationRetryBtn = document.getElementById('locationRetryBtn');
-  const locationDiagText = document.getElementById('locationDiagText');
 
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
@@ -758,148 +639,6 @@
   const welcomeScheduleBadge = document.getElementById('welcomeScheduleBadge');
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
-
-  /* ==================== CAMPUS LOCATION & GEOFENCE VERIFICATION ==================== */
-  function getDistanceMeters(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const toRad = deg => (deg * Math.PI) / 180;
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  /**
-   * Returns { allowed: boolean, reason?: string }
-   */
-  function verifyGeofence() {
-    detectedDistanceMeters = null;
-
-    return new Promise((resolve) => {
-      if (!GEOFENCE_CONFIG.enabled) {
-        resolve({ allowed: true });
-        return;
-      }
-
-      if (!navigator.geolocation) {
-        resolve({
-          allowed: false,
-          reason: 'Location Services are not supported on this browser or device.'
-        });
-        return;
-      }
-
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          if (accuracy > GEOFENCE_CONFIG.maxAccuracyMeters) {
-            resolve({
-              allowed: false,
-              reason: 'Unable to determine your exact location accurately enough. Please enable Precise Location and try again.'
-            });
-            return;
-          }
-
-          const dist = getDistanceMeters(
-            latitude,
-            longitude,
-            GEOFENCE_CONFIG.schoolLat,
-            GEOFENCE_CONFIG.schoolLng
-          );
-          detectedDistanceMeters = Math.round(dist);
-
-          const withinFence = dist <= GEOFENCE_CONFIG.maxRadiusMeters;
-          resolve({
-            allowed: withinFence,
-            reason: withinFence ? '' : GEOFENCE_CONFIG.deniedMessage
-          });
-        },
-        (err) => {
-          if (err && err.code === 1) {
-            resolve({
-              allowed: false,
-              reason: 'Location access was denied. Please allow Location Services in your browser or device settings to verify you are on campus.'
-            });
-          } else {
-            resolve({
-              allowed: false,
-              reason: 'Unable to determine your location. Please ensure Location Services are turned on and try again.'
-            });
-          }
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-      );
-    });
-  }
-
-  function showLocationDeniedScreen(customMessage = '') {
-    isArmed = false;
-    authScreen.classList.add('hidden');
-    appShell.classList.add('hidden');
-    locationGateScreen.classList.remove('hidden');
-
-    locationIconBadge.classList.remove('checking');
-    locationGateTitle.textContent = 'Campus Location Required';
-    locationGateMessage.textContent = customMessage || GEOFENCE_CONFIG.deniedMessage;
-    locationRetryBtn.classList.remove('hidden');
-    locationRetryBtn.disabled = false;
-    locationRetryBtn.textContent = 'Check Location Again';
-
-    locationDiagText.textContent =
-      detectedDistanceMeters !== null
-        ? `Distance from campus: ${detectedDistanceMeters}m (must be within ${GEOFENCE_CONFIG.maxRadiusMeters}m)`
-        : 'Location unavailable or permission denied';
-  }
-
-  function showLocationCheckingScreen() {
-    locationGateScreen.classList.remove('hidden');
-    locationIconBadge.classList.add('checking');
-    locationGateTitle.textContent = 'Checking Campus Location...';
-    locationGateMessage.textContent = 'Verifying that your device is physically on the Aerospace Elementary campus.';
-    locationRetryBtn.classList.add('hidden');
-    locationDiagText.textContent = '';
-  }
-
-  async function enforceLocationGate(onAllowedCallback) {
-    showLocationCheckingScreen();
-    const check = await verifyGeofence();
-    if (!check.allowed) {
-      showLocationDeniedScreen(check.reason);
-      return false;
-    }
-
-    locationGateScreen.classList.add('hidden');
-    if (typeof onAllowedCallback === 'function') {
-      onAllowedCallback();
-    }
-    return true;
-  }
-
-  async function recheckLocationGate() {
-    locationRetryBtn.disabled = true;
-    locationRetryBtn.textContent = 'Checking...';
-    await enforceLocationGate(() => {
-      const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
-      if (isTokenValid(savedToken)) {
-        showSignedInUI(savedToken);
-      } else {
-        authScreen.classList.remove('hidden');
-        initGoogleAuth();
-      }
-    });
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      verifyGeofence().then(check => {
-        if (!check.allowed) {
-          showLocationDeniedScreen(check.reason);
-        }
-      });
-    }
-  });
 
   /* ==================== LIVE CLOCK ==================== */
   function updateLiveClock() {
@@ -986,14 +725,9 @@
     initGoogleAuth();
   }
 
-  async function handleCredentialResponse(response) {
+  function handleCredentialResponse(response) {
     if (!response || !response.credential) {
       showAuthError('Google sign-in did not return credentials. Please try again.');
-      return;
-    }
-    const geoCheck = await verifyGeofence();
-    if (!geoCheck.allowed) {
-      showLocationDeniedScreen(geoCheck.reason);
       return;
     }
     showSignedInUI(response.credential);
@@ -1063,12 +797,6 @@
 
   /* ==================== FETCH SINGLE USER & WELCOME DATA ==================== */
   async function loadUserRecord() {
-    const geoCheck = await verifyGeofence();
-    if (!geoCheck.allowed) {
-      showLocationDeniedScreen(geoCheck.reason);
-      return;
-    }
-
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -1082,11 +810,6 @@
       const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}`;
       const res = await fetch(url);
       const json = await res.json();
-
-      if (json.status === 'location_restricted' || json.status === 'wifi_restricted') {
-        showLocationDeniedScreen(json.message || GEOFENCE_CONFIG.deniedMessage);
-        return;
-      }
 
       if (json.status === 'unauthorized') {
         signOutGoogle(json.message || 'Access denied for this Google account.');
@@ -1189,13 +912,6 @@
   async function toggleMyStatus() {
     if (!currentUser) return;
 
-    // Re-verify campus geofence immediately before recording check-in/check-out
-    const geoCheck = await verifyGeofence();
-    if (!geoCheck.allowed) {
-      showLocationDeniedScreen(geoCheck.reason);
-      return;
-    }
-
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -1219,13 +935,6 @@
         })
       });
       const json = await res.json();
-
-      if (json.status === 'location_restricted' || json.status === 'wifi_restricted') {
-        currentUser.status = previousStatus;
-        renderUserTile();
-        showLocationDeniedScreen(json.message || GEOFENCE_CONFIG.deniedMessage);
-        return;
-      }
 
       if (json.status === 'unauthorized') {
         currentUser.status = previousStatus;
@@ -1491,10 +1200,8 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    enforceLocationGate(() => {
-      authScreen.classList.remove('hidden');
-      initGoogleAuth();
-    });
+    authScreen.classList.remove('hidden');
+    initGoogleAuth();
   });
 </script>
 </body>
