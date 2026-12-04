@@ -52,6 +52,107 @@
       display: none !important;
     }
 
+    /* ==================== 0. SCHOOL WI-FI GATE ==================== */
+    .wifi-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 200;
+    }
+
+    .wifi-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+    }
+
+    .wifi-icon-badge {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 16px;
+      border-radius: 16px;
+      background: #ffeceb;
+      color: var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wifi-icon-badge.checking {
+      background: #e8f2ff;
+      color: var(--primary);
+    }
+
+    .wifi-card h1 {
+      margin: 0 0 10px;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .wifi-card p {
+      margin: 0 0 18px;
+      font-size: 15px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .allowed-wifi-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .wifi-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #eef4fc;
+      border: 1px solid #c6dbf7;
+      color: var(--navy-accent);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .primary-action-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .primary-action-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .primary-action-btn:active:not(:disabled) {
+      background: var(--primary-dark);
+      transform: scale(0.99);
+    }
+
+    .wifi-diag {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
     /* ==================== 1. GOOGLE SIGN-IN GATE ==================== */
     .auth-screen {
       position: fixed;
@@ -184,7 +285,6 @@
       gap: 18px;
     }
 
-    /* Live Time vs Contracted Time Card */
     .time-comparison-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -232,7 +332,6 @@
       margin-top: 4px;
     }
 
-    /* Single Staff Member Tile */
     .person-btn {
       position: relative;
       width: 100%;
@@ -304,7 +403,6 @@
       color: var(--primary);
     }
 
-    /* Confirmation Overlay */
     .confirm-overlay {
       position: absolute;
       inset: 0;
@@ -545,8 +643,32 @@
 </head>
 <body>
 
+<!-- 0. School Wi-Fi Verification Gate -->
+<div class="wifi-screen" id="wifiGateScreen">
+  <div class="wifi-card">
+    <div class="wifi-icon-badge checking" id="wifiIconBadge" aria-hidden="true">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+        <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+        <line x1="12" y1="20" x2="12.01" y2="20"/>
+      </svg>
+    </div>
+    <h1 id="wifiGateTitle">Checking School Wi-Fi...</h1>
+    <p id="wifiGateMessage">Verifying that your device is connected to the school network.</p>
+    <div class="allowed-wifi-list">
+      <span class="wifi-pill">CREC Employee Wifi</span>
+      <span class="wifi-pill">CREC Guest Wifi</span>
+    </div>
+    <button class="primary-action-btn hidden" id="wifiRetryBtn" onclick="recheckWifiGate()">
+      Check Wi-Fi Connection Again
+    </button>
+    <div class="wifi-diag" id="wifiDiagText"></div>
+  </div>
+</div>
+
 <!-- 1. Google Sign-In Gate -->
-<div class="auth-screen" id="authScreen">
+<div class="auth-screen hidden" id="authScreen">
   <div class="auth-card">
     <h1>Aerospace Elementary</h1>
     <p>Sign in with your authorized Google account to access your staff check-in tile.</p>
@@ -569,7 +691,6 @@
   <!-- 2. Single-User Check-In / Check-Out Screen -->
   <main class="checkin-view" id="checkinView">
     <div class="checkin-container" id="checkinContainer">
-      <!-- Live Current Time beside Contracted Start/End Time -->
       <div class="time-comparison-card" id="timeComparisonCard">
         <div class="time-block">
           <div class="time-label">Current Time</div>
@@ -583,7 +704,6 @@
         </div>
       </div>
 
-      <!-- Single User Tile Mount -->
       <div id="singleTileMount">
         <div class="status-banner">Loading your check-in tile...</div>
       </div>
@@ -618,11 +738,44 @@
   const GOOGLE_CLIENT_ID = '56447461480-e0rhaeb801n32go88fkrnonf6gbcpj9s.apps.googleusercontent.com';
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
+  /**
+   * SCHOOL WI-FI / NETWORK CONFIGURATION
+   * Because web browsers cannot read raw Wi-Fi SSID names directly for security/privacy,
+   * configure your school's outbound public IP(s) / CIDR range(s) used by
+   * 'CREC Employee Wifi' and 'CREC Guest Wifi' below (and in your Apps Script backend).
+   */
+  const WIFI_CONFIG = {
+    allowedSSIDs: ['CREC Employee Wifi', 'CREC Guest Wifi'],
+
+    // Add CREC / Aerospace Elementary's public IPv4/IPv6 addresses, prefixes, or CIDR blocks.
+    // Examples: ['204.60.112.45'] or ['204.60.112.0/24'] or prefix ['204.60.']
+    allowedPublicIPs: [
+      // 'YOUR_SCHOOL_PUBLIC_IP_HERE'
+    ],
+
+    // Optional: An internal school intranet URL that only resolves when connected to
+    // 'CREC Employee Wifi' or 'CREC Guest Wifi' (e.g. 'http://intranet.crec.org/favicon.ico')
+    internalProbeUrl: '',
+
+    // Message displayed when the user is not on the school premises / school Wi-Fi
+    deniedMessage:
+      'You must be on the school premises signed in to the school Wi-Fi (CREC Employee Wifi or CREC Guest Wifi) in order to sign in.'
+  };
+
   let idToken = null;
   let currentUser = null;
   let welcomeInfo = null;
   let isArmed = false;
   let clockInterval = null;
+  let googleInitialized = false;
+  let detectedClientIp = '';
+
+  const wifiGateScreen = document.getElementById('wifiGateScreen');
+  const wifiIconBadge = document.getElementById('wifiIconBadge');
+  const wifiGateTitle = document.getElementById('wifiGateTitle');
+  const wifiGateMessage = document.getElementById('wifiGateMessage');
+  const wifiRetryBtn = document.getElementById('wifiRetryBtn');
+  const wifiDiagText = document.getElementById('wifiDiagText');
 
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
@@ -643,6 +796,203 @@
   const welcomeScheduleBadge = document.getElementById('welcomeScheduleBadge');
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
+
+  /* ==================== SCHOOL WI-FI VERIFICATION ==================== */
+  function ipv4ToInt(ip) {
+    const parts = String(ip || '').trim().split('.');
+    if (parts.length !== 4) return null;
+    let num = 0;
+    for (let i = 0; i < 4; i++) {
+      if (!/^\d+$/.test(parts[i])) return null;
+      const octet = Number(parts[i]);
+      if (octet < 0 || octet > 255) return null;
+      num = ((num << 8) | octet) >>> 0;
+    }
+    return num;
+  }
+
+  function ipMatchesRule(ip, rule) {
+    const cleanIp = String(ip || '').trim();
+    const cleanRule = String(rule || '').trim();
+    if (!cleanIp || !cleanRule) return false;
+
+    if (cleanRule.includes('/')) {
+      const [subnetStr, prefixStr] = cleanRule.split('/');
+      const prefix = Number(prefixStr);
+      const ipInt = ipv4ToInt(cleanIp);
+      const subnetInt = ipv4ToInt(subnetStr);
+      if (ipInt === null || subnetInt === null || Number.isNaN(prefix) || prefix < 0 || prefix > 32) {
+        return false;
+      }
+      const mask = prefix === 0 ? 0 : ((0xffffffff << (32 - prefix)) >>> 0);
+      return ((ipInt & mask) >>> 0) === ((subnetInt & mask) >>> 0);
+    }
+
+    if (cleanRule.endsWith('.')) {
+      return cleanIp.startsWith(cleanRule);
+    }
+
+    return cleanIp === cleanRule;
+  }
+
+  async function fetchCurrentPublicIp() {
+    const endpoints = [
+      'https://api.ipify.org?format=json',
+      'https://api64.ipify.org?format=json'
+    ];
+
+    for (const endpoint of endpoints) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      try {
+        const res = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ip) {
+            detectedClientIp = String(data.ip).trim();
+            return detectedClientIp;
+          }
+        }
+      } catch (e) {
+        clearTimeout(timer);
+      }
+    }
+    return '';
+  }
+
+  async function probeInternalSchoolUrl(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    try {
+      await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+      clearTimeout(timer);
+      return true;
+    } catch (e) {
+      clearTimeout(timer);
+      return false;
+    }
+  }
+
+  /**
+   * Returns { allowed: boolean, reason?: string, ip?: string }
+   */
+  async function verifySchoolWifi() {
+    if (!navigator.onLine) {
+      return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
+    }
+
+    // 1. If deployed inside a native iOS/MDM wrapper exposing SSID directly, verify exact SSID
+    const nativeSsid =
+      (window.NativeBridge && typeof window.NativeBridge.getWifiSSID === 'function' && window.NativeBridge.getWifiSSID()) ||
+      window.connectedWifiSSID ||
+      '';
+    if (nativeSsid) {
+      const normalized = String(nativeSsid).trim().toLowerCase();
+      const matched = WIFI_CONFIG.allowedSSIDs.some(ssid => ssid.toLowerCase() === normalized);
+      if (!matched) {
+        return {
+          allowed: false,
+          reason: `${WIFI_CONFIG.deniedMessage} (Currently connected to: "${nativeSsid}")`
+        };
+      }
+    }
+
+    // 2. If an internal school intranet URL is configured, verify it is reachable
+    if (WIFI_CONFIG.internalProbeUrl) {
+      const reachable = await probeInternalSchoolUrl(WIFI_CONFIG.internalProbeUrl);
+      if (!reachable) {
+        return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
+      }
+    }
+
+    // 3. Fetch public IP and check against allowedPublicIPs (if configured)
+    const ip = await fetchCurrentPublicIp();
+    if (Array.isArray(WIFI_CONFIG.allowedPublicIPs) && WIFI_CONFIG.allowedPublicIPs.length > 0) {
+      if (!ip) {
+        return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
+      }
+      const ipAllowed = WIFI_CONFIG.allowedPublicIPs.some(rule => ipMatchesRule(ip, rule));
+      if (!ipAllowed) {
+        return { allowed: false, reason: WIFI_CONFIG.deniedMessage, ip };
+      }
+    }
+
+    return { allowed: true, ip };
+  }
+
+  function showWifiDeniedScreen(customMessage = '') {
+    isArmed = false;
+    authScreen.classList.add('hidden');
+    appShell.classList.add('hidden');
+    wifiGateScreen.classList.remove('hidden');
+
+    wifiIconBadge.classList.remove('checking');
+    wifiGateTitle.textContent = 'School Wi-Fi Required';
+    wifiGateMessage.textContent = customMessage || WIFI_CONFIG.deniedMessage;
+    wifiRetryBtn.classList.remove('hidden');
+    wifiRetryBtn.disabled = false;
+    wifiRetryBtn.textContent = 'Check Wi-Fi Connection Again';
+    wifiDiagText.textContent = detectedClientIp ? `Detected Network IP: ${detectedClientIp}` : 'Offline or restricted network';
+  }
+
+  function showWifiCheckingScreen() {
+    wifiGateScreen.classList.remove('hidden');
+    wifiIconBadge.classList.add('checking');
+    wifiGateTitle.textContent = 'Checking School Wi-Fi...';
+    wifiGateMessage.textContent = 'Verifying that your device is connected to CREC Employee Wifi or CREC Guest Wifi.';
+    wifiRetryBtn.classList.add('hidden');
+    wifiDiagText.textContent = '';
+  }
+
+  async function enforceSchoolWifiGate(onAllowedCallback) {
+    showWifiCheckingScreen();
+    const check = await verifySchoolWifi();
+    if (!check.allowed) {
+      showWifiDeniedScreen(check.reason);
+      return false;
+    }
+
+    wifiGateScreen.classList.add('hidden');
+    if (typeof onAllowedCallback === 'function') {
+      onAllowedCallback();
+    }
+    return true;
+  }
+
+  async function recheckWifiGate() {
+    wifiRetryBtn.disabled = true;
+    wifiRetryBtn.textContent = 'Checking...';
+    await enforceSchoolWifiGate(() => {
+      const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      if (isTokenValid(savedToken)) {
+        showSignedInUI(savedToken);
+      } else {
+        authScreen.classList.remove('hidden');
+        initGoogleAuth();
+      }
+    });
+  }
+
+  window.addEventListener('offline', () => {
+    showWifiDeniedScreen(WIFI_CONFIG.deniedMessage);
+  });
+
+  window.addEventListener('online', () => {
+    if (!wifiGateScreen.classList.contains('hidden')) {
+      recheckWifiGate();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      verifySchoolWifi().then(check => {
+        if (!check.allowed) {
+          showWifiDeniedScreen(check.reason);
+        }
+      });
+    }
+  });
 
   /* ==================== LIVE CLOCK ==================== */
   function updateLiveClock() {
@@ -726,11 +1076,17 @@
     appShell.classList.add('hidden');
     authScreen.classList.remove('hidden');
     showAuthError(reasonMessage);
+    initGoogleAuth();
   }
 
-  function handleCredentialResponse(response) {
+  async function handleCredentialResponse(response) {
     if (!response || !response.credential) {
       showAuthError('Google sign-in did not return credentials. Please try again.');
+      return;
+    }
+    const wifiCheck = await verifySchoolWifi();
+    if (!wifiCheck.allowed) {
+      showWifiDeniedScreen(wifiCheck.reason);
       return;
     }
     showSignedInUI(response.credential);
@@ -742,24 +1098,27 @@
       return;
     }
 
-    google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: handleCredentialResponse,
-      auto_select: false,
-      ux_mode: 'popup'
-    });
+    if (!googleInitialized) {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleCredentialResponse,
+        auto_select: false,
+        ux_mode: 'popup'
+      });
 
-    google.accounts.id.renderButton(
-      document.getElementById('googleBtnContainer'),
-      {
-        theme: 'outline',
-        size: 'large',
-        type: 'standard',
-        shape: 'pill',
-        text: 'signin_with',
-        width: 280
-      }
-    );
+      google.accounts.id.renderButton(
+        document.getElementById('googleBtnContainer'),
+        {
+          theme: 'outline',
+          size: 'large',
+          type: 'standard',
+          shape: 'pill',
+          text: 'signin_with',
+          width: 280
+        }
+      );
+      googleInitialized = true;
+    }
 
     const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (isTokenValid(savedToken)) {
@@ -797,6 +1156,12 @@
 
   /* ==================== FETCH SINGLE USER & WELCOME DATA ==================== */
   async function loadUserRecord() {
+    const wifiCheck = await verifySchoolWifi();
+    if (!wifiCheck.allowed) {
+      showWifiDeniedScreen(wifiCheck.reason);
+      return;
+    }
+
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -807,9 +1172,14 @@
     syncBtn.textContent = 'Syncing...';
 
     try {
-      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}`;
+      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}&clientIp=${encodeURIComponent(detectedClientIp || '')}`;
       const res = await fetch(url);
       const json = await res.json();
+
+      if (json.status === 'wifi_restricted') {
+        showWifiDeniedScreen(json.message || WIFI_CONFIG.deniedMessage);
+        return;
+      }
 
       if (json.status === 'unauthorized') {
         signOutGoogle(json.message || 'Access denied for this Google account.');
@@ -848,7 +1218,6 @@
 
     const isSignedIn = currentUser.status === 'signed in';
 
-    // Show Contracted Start Time when signing in, or Contracted End Time when signing out
     if (isSignedIn) {
       contractTimeLabel.textContent = 'Contracted End';
       contractTimeValue.textContent = currentUser.endTime || '3:30 PM';
@@ -912,6 +1281,14 @@
 
   async function toggleMyStatus() {
     if (!currentUser) return;
+
+    // Re-verify school Wi-Fi immediately before recording check-in/check-out
+    const wifiCheck = await verifySchoolWifi();
+    if (!wifiCheck.allowed) {
+      showWifiDeniedScreen(wifiCheck.reason);
+      return;
+    }
+
     if (!isTokenValid(idToken)) {
       signOutGoogle('Your Google session expired. Please sign in again.');
       return;
@@ -931,10 +1308,18 @@
         body: JSON.stringify({
           idToken: idToken,
           col: currentUser.col,
-          newStatus: newStatus
+          newStatus: newStatus,
+          clientIp: detectedClientIp || ''
         })
       });
       const json = await res.json();
+
+      if (json.status === 'wifi_restricted') {
+        currentUser.status = previousStatus;
+        renderUserTile();
+        showWifiDeniedScreen(json.message || WIFI_CONFIG.deniedMessage);
+        return;
+      }
 
       if (json.status === 'unauthorized') {
         currentUser.status = previousStatus;
@@ -1082,12 +1467,6 @@
     requestAnimationFrame(layoutWelcomeTiles);
   }
 
-  /**
-   * Dynamically adjusts tile dimensions, column spans, and typography based on:
-   * 1. Each tile's content length
-   * 2. Window/viewport width and height
-   * 3. Total combined area of all tiles (scrolling vertically if total area exceeds viewport)
-   */
   function layoutWelcomeTiles() {
     if (welcomeView.classList.contains('hidden')) return;
 
@@ -1101,7 +1480,6 @@
     const availH = Math.max(220, welcomeViewport.clientHeight - padY);
     const gap = 16;
 
-    // 1. Compute content weight for each tile
     const weights = tiles.map(tile => {
       const len = Number(tile.dataset.charLen || 20);
       const hasLink = tile.dataset.hasLink === '1';
@@ -1111,7 +1489,6 @@
     const totalWeight = weights.reduce((sum, w) => sum + w, 0);
     const avgWeight = totalWeight / tiles.length;
 
-    // 2. Determine optimal column count based on window width & tile count
     const minTileWidth = availW < 540 ? availW : 250;
     const maxColsByWidth = Math.max(1, Math.floor((availW + gap) / (minTileWidth + gap)));
     const maxCols = Math.min(4, maxColsByWidth, tiles.length);
@@ -1121,13 +1498,11 @@
 
     for (let c = 1; c <= maxCols; c++) {
       const colW = (availW - gap * (c - 1)) / c;
-      // Assign column spans (1 or 2) for extra-long tiles when c >= 3
       const spans = weights.map(w => (c >= 3 && w > avgWeight * 1.55) ? 2 : 1);
       const totalSpanUnits = spans.reduce((s, sp) => s + sp, 0);
       const estRows = Math.ceil(totalSpanUnits / c);
       const estRowH = Math.max(115, (availH - gap * (estRows - 1)) / estRows);
       const aspect = colW / estRowH;
-      // Prefer balanced aspect ratio (~1.6)
       const score = Math.abs(Math.log(aspect / 1.6)) + (estRows > 4 ? (estRows - 4) * 0.25 : 0);
       if (score < bestScore) {
         bestScore = score;
@@ -1137,7 +1512,6 @@
 
     welcomeGrid.style.gridTemplateColumns = `repeat(${bestCols}, minmax(0, 1fr))`;
 
-    // 3. Apply column spans and group tiles into visual rows
     const rows = [];
     let currentRow = [];
     let currentSpanUsed = 0;
@@ -1156,7 +1530,6 @@
     });
     if (currentRow.length > 0) rows.push(currentRow);
 
-    // 4. Calculate minimum readable height per row based on content weight & column width
     const singleColWidth = (availW - gap * (bestCols - 1)) / bestCols;
     const rowMinHeights = rows.map(row => {
       return Math.max(...row.map(item => {
@@ -1170,9 +1543,6 @@
     const totalRequiredHeight =
       rowMinHeights.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, rows.length - 1);
 
-    // 5. Compare combined area against window height:
-    //    - If all tiles fit, expand rows proportionally to fill the viewport cleanly.
-    //    - If total combined area exceeds the viewport, preserve readable sizes and let user scroll.
     const fitsInViewport = totalRequiredHeight <= availH;
     const extraHeight = fitsInViewport ? (availH - totalRequiredHeight) : 0;
     const totalRowMin = rowMinHeights.reduce((sum, h) => sum + h, 0);
@@ -1214,7 +1584,12 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  window.addEventListener('DOMContentLoaded', initGoogleAuth);
+  window.addEventListener('DOMContentLoaded', () => {
+    enforceSchoolWifiGate(() => {
+      authScreen.classList.remove('hidden');
+      initGoogleAuth();
+    });
+  });
 </script>
 </body>
 </html>
