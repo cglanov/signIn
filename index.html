@@ -52,8 +52,8 @@
       display: none !important;
     }
 
-    /* ==================== 0. SCHOOL WI-FI & GEOFENCE GATE ==================== */
-    .wifi-screen {
+    /* ==================== 0. CAMPUS LOCATION & GEOFENCE GATE ==================== */
+    .location-screen {
       position: fixed;
       inset: 0;
       background: var(--bg);
@@ -64,7 +64,7 @@
       z-index: 200;
     }
 
-    .wifi-card {
+    .location-card {
       width: 100%;
       max-width: 460px;
       background: var(--card);
@@ -75,7 +75,7 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
     }
 
-    .wifi-icon-badge {
+    .location-icon-badge {
       width: 60px;
       height: 60px;
       margin: 0 auto 16px;
@@ -87,41 +87,23 @@
       justify-content: center;
     }
 
-    .wifi-icon-badge.checking {
+    .location-icon-badge.checking {
       background: #e8f2ff;
       color: var(--primary);
     }
 
-    .wifi-card h1 {
+    .location-card h1 {
       margin: 0 0 10px;
       font-size: 24px;
       font-weight: 700;
       color: var(--navy);
     }
 
-    .wifi-card p {
-      margin: 0 0 18px;
+    .location-card p {
+      margin: 0 0 22px;
       font-size: 15px;
       color: var(--text);
       line-height: 1.5;
-    }
-
-    .allowed-wifi-list {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 22px;
-    }
-
-    .wifi-pill {
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: #eef4fc;
-      border: 1px solid #c6dbf7;
-      color: var(--navy-accent);
-      font-size: 13px;
-      font-weight: 700;
     }
 
     .primary-action-btn {
@@ -146,7 +128,7 @@
       transform: scale(0.99);
     }
 
-    .wifi-diag {
+    .location-diag {
       margin-top: 16px;
       font-size: 12px;
       color: var(--muted);
@@ -643,26 +625,21 @@
 </head>
 <body>
 
-<!-- 0. School Wi-Fi & Geofence Verification Gate -->
-<div class="wifi-screen" id="wifiGateScreen">
-  <div class="wifi-card">
-    <div class="wifi-icon-badge checking" id="wifiIconBadge" aria-hidden="true">
+<!-- 0. Campus Location & Geofence Verification Gate -->
+<div class="location-screen" id="locationGateScreen">
+  <div class="location-card">
+    <div class="location-icon-badge checking" id="locationIconBadge" aria-hidden="true">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
-        <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
-        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
-        <line x1="12" y1="20" x2="12.01" y2="20"/>
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+        <circle cx="12" cy="10" r="3"/>
       </svg>
     </div>
-    <h1 id="wifiGateTitle">Checking School Wi-Fi...</h1>
-    <p id="wifiGateMessage">Verifying that your device is on campus and connected to the school network.</p>
-    <div class="allowed-wifi-list">
-      <span class="wifi-pill">CREC Employee Wifi</span>
-    </div>
-    <button class="primary-action-btn hidden" id="wifiRetryBtn" onclick="recheckWifiGate()">
-      Check Wi-Fi Connection Again
+    <h1 id="locationGateTitle">Checking Campus Location...</h1>
+    <p id="locationGateMessage">Verifying that your device is physically on the Aerospace Elementary campus.</p>
+    <button class="primary-action-btn hidden" id="locationRetryBtn" onclick="recheckLocationGate()">
+      Check Location Again
     </button>
-    <div class="wifi-diag" id="wifiDiagText"></div>
+    <div class="location-diag" id="locationDiagText"></div>
   </div>
 </div>
 
@@ -737,19 +714,14 @@
   const GOOGLE_CLIENT_ID = '56447461480-e0rhaeb801n32go88fkrnonf6gbcpj9s.apps.googleusercontent.com';
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
-  const WIFI_CONFIG = {
-    allowedSSIDs: ['CREC Employee Wifi'],
-    allowedPublicIPs: ['149.19.42.10', '163.120.77.186', '207.198.73.49', '163.120.81.100'],
-    internalProbeUrl: '',
-    geofence: {
-      enabled: true,
-      schoolLat: 41.639946589229474,
-      schoolLng: -72.65705528225415,
-      maxRadiusMeters: 120,
-      maxAccuracyMeters: 500
-    },
+  const GEOFENCE_CONFIG = {
+    enabled: true,
+    schoolLat: 41.639946589229474,
+    schoolLng: -72.65705528225415,
+    maxRadiusMeters: 120,
+    maxAccuracyMeters: 500,
     deniedMessage:
-      'You must be on the school premises signed in to the school Wi-Fi (CREC Employee Wifi) in order to sign in.'
+      'You must be physically on the school premises in order to sign in.'
   };
 
   let idToken = null;
@@ -758,15 +730,14 @@
   let isArmed = false;
   let clockInterval = null;
   let googleInitialized = false;
-  let detectedClientIp = '';
   let detectedDistanceMeters = null;
 
-  const wifiGateScreen = document.getElementById('wifiGateScreen');
-  const wifiIconBadge = document.getElementById('wifiIconBadge');
-  const wifiGateTitle = document.getElementById('wifiGateTitle');
-  const wifiGateMessage = document.getElementById('wifiGateMessage');
-  const wifiRetryBtn = document.getElementById('wifiRetryBtn');
-  const wifiDiagText = document.getElementById('wifiDiagText');
+  const locationGateScreen = document.getElementById('locationGateScreen');
+  const locationIconBadge = document.getElementById('locationIconBadge');
+  const locationGateTitle = document.getElementById('locationGateTitle');
+  const locationGateMessage = document.getElementById('locationGateMessage');
+  const locationRetryBtn = document.getElementById('locationRetryBtn');
+  const locationDiagText = document.getElementById('locationDiagText');
 
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
@@ -788,83 +759,7 @@
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
 
-  /* ==================== SCHOOL WI-FI & GEOFENCE VERIFICATION ==================== */
-  function ipv4ToInt(ip) {
-    const parts = String(ip || '').trim().split('.');
-    if (parts.length !== 4) return null;
-    let num = 0;
-    for (let i = 0; i < 4; i++) {
-      if (!/^\d+$/.test(parts[i])) return null;
-      const octet = Number(parts[i]);
-      if (octet < 0 || octet > 255) return null;
-      num = ((num << 8) | octet) >>> 0;
-    }
-    return num;
-  }
-
-  function ipMatchesRule(ip, rule) {
-    const cleanIp = String(ip || '').trim();
-    const cleanRule = String(rule || '').trim();
-    if (!cleanIp || !cleanRule) return false;
-
-    if (cleanRule.includes('/')) {
-      const [subnetStr, prefixStr] = cleanRule.split('/');
-      const prefix = Number(prefixStr);
-      const ipInt = ipv4ToInt(cleanIp);
-      const subnetInt = ipv4ToInt(subnetStr);
-      if (ipInt === null || subnetInt === null || Number.isNaN(prefix) || prefix < 0 || prefix > 32) {
-        return false;
-      }
-      const mask = prefix === 0 ? 0 : ((0xffffffff << (32 - prefix)) >>> 0);
-      return ((ipInt & mask) >>> 0) === ((subnetInt & mask) >>> 0);
-    }
-
-    if (cleanRule.endsWith('.')) {
-      return cleanIp.startsWith(cleanRule);
-    }
-
-    return cleanIp === cleanRule;
-  }
-
-  async function fetchCurrentPublicIp() {
-    const endpoints = [
-      'https://api.ipify.org?format=json',
-      'https://api64.ipify.org?format=json'
-    ];
-
-    for (const endpoint of endpoints) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      try {
-        const res = await fetch(endpoint, { cache: 'no-store', signal: controller.signal });
-        clearTimeout(timer);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.ip) {
-            detectedClientIp = String(data.ip).trim();
-            return detectedClientIp;
-          }
-        }
-      } catch (e) {
-        clearTimeout(timer);
-      }
-    }
-    return '';
-  }
-
-  async function probeInternalSchoolUrl(url) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    try {
-      await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
-      clearTimeout(timer);
-      return true;
-    } catch (e) {
-      clearTimeout(timer);
-      return false;
-    }
-  }
-
+  /* ==================== CAMPUS LOCATION & GEOFENCE VERIFICATION ==================== */
   function getDistanceMeters(lat1, lon1, lat2, lon2) {
     const R = 6371000;
     const toRad = deg => (deg * Math.PI) / 180;
@@ -876,141 +771,116 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  /**
+   * Returns { allowed: boolean, reason?: string }
+   */
   function verifyGeofence() {
+    detectedDistanceMeters = null;
+
     return new Promise((resolve) => {
-      if (!WIFI_CONFIG.geofence || !WIFI_CONFIG.geofence.enabled) {
+      if (!GEOFENCE_CONFIG.enabled) {
         resolve({ allowed: true });
         return;
       }
+
       if (!navigator.geolocation) {
-        resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage });
+        resolve({
+          allowed: false,
+          reason: 'Location Services are not supported on this browser or device.'
+        });
         return;
       }
+
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
-          if (accuracy > WIFI_CONFIG.geofence.maxAccuracyMeters) {
-            resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage });
+          if (accuracy > GEOFENCE_CONFIG.maxAccuracyMeters) {
+            resolve({
+              allowed: false,
+              reason: 'Unable to determine your exact location accurately enough. Please enable Precise Location and try again.'
+            });
             return;
           }
+
           const dist = getDistanceMeters(
             latitude,
             longitude,
-            WIFI_CONFIG.geofence.schoolLat,
-            WIFI_CONFIG.geofence.schoolLng
+            GEOFENCE_CONFIG.schoolLat,
+            GEOFENCE_CONFIG.schoolLng
           );
           detectedDistanceMeters = Math.round(dist);
+
+          const withinFence = dist <= GEOFENCE_CONFIG.maxRadiusMeters;
           resolve({
-            allowed: dist <= WIFI_CONFIG.geofence.maxRadiusMeters,
-            reason: dist <= WIFI_CONFIG.geofence.maxRadiusMeters ? '' : WIFI_CONFIG.deniedMessage
+            allowed: withinFence,
+            reason: withinFence ? '' : GEOFENCE_CONFIG.deniedMessage
           });
         },
-        () => resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage }),
+        (err) => {
+          if (err && err.code === 1) {
+            resolve({
+              allowed: false,
+              reason: 'Location access was denied. Please allow Location Services in your browser or device settings to verify you are on campus.'
+            });
+          } else {
+            resolve({
+              allowed: false,
+              reason: 'Unable to determine your location. Please ensure Location Services are turned on and try again.'
+            });
+          }
+        },
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
       );
     });
   }
 
-  /**
-   * Returns { allowed: boolean, reason?: string, ip?: string }
-   */
-  async function verifySchoolWifi() {
-    detectedDistanceMeters = null;
-
-    if (!navigator.onLine) {
-      return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
-    }
-
-    // 1. If deployed inside a native iOS/MDM wrapper exposing SSID directly, verify exact SSID
-    const nativeSsid =
-      (window.NativeBridge && typeof window.NativeBridge.getWifiSSID === 'function' && window.NativeBridge.getWifiSSID()) ||
-      window.connectedWifiSSID ||
-      '';
-    if (nativeSsid) {
-      const normalized = String(nativeSsid).trim().toLowerCase();
-      const matched = WIFI_CONFIG.allowedSSIDs.some(ssid => ssid.toLowerCase() === normalized);
-      if (!matched) {
-        return {
-          allowed: false,
-          reason: `${WIFI_CONFIG.deniedMessage} (Currently connected to: "${nativeSsid}")`
-        };
-      }
-    }
-
-    // 2. If an internal school intranet URL is configured, verify it is reachable
-    if (WIFI_CONFIG.internalProbeUrl) {
-      const reachable = await probeInternalSchoolUrl(WIFI_CONFIG.internalProbeUrl);
-      if (!reachable) {
-        return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
-      }
-    }
-
-    // 3. Fetch public IP and check against allowedPublicIPs (if configured)
-    const ip = await fetchCurrentPublicIp();
-    if (Array.isArray(WIFI_CONFIG.allowedPublicIPs) && WIFI_CONFIG.allowedPublicIPs.length > 0) {
-      if (!ip) {
-        return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
-      }
-      const ipAllowed = WIFI_CONFIG.allowedPublicIPs.some(rule => ipMatchesRule(ip, rule));
-      if (!ipAllowed) {
-        return { allowed: false, reason: WIFI_CONFIG.deniedMessage, ip };
-      }
-    }
-
-    // 4. Verify device is physically within the school geofence radius
-    const geo = await verifyGeofence();
-    if (!geo.allowed) return geo;
-
-    return { allowed: true, ip };
-  }
-
-  function showWifiDeniedScreen(customMessage = '') {
+  function showLocationDeniedScreen(customMessage = '') {
     isArmed = false;
     authScreen.classList.add('hidden');
     appShell.classList.add('hidden');
-    wifiGateScreen.classList.remove('hidden');
+    locationGateScreen.classList.remove('hidden');
 
-    wifiIconBadge.classList.remove('checking');
-    wifiGateTitle.textContent = 'School Wi-Fi Required';
-    wifiGateMessage.textContent = customMessage || WIFI_CONFIG.deniedMessage;
-    wifiRetryBtn.classList.remove('hidden');
-    wifiRetryBtn.disabled = false;
-    wifiRetryBtn.textContent = 'Check Wi-Fi Connection Again';
+    locationIconBadge.classList.remove('checking');
+    locationGateTitle.textContent = 'Campus Location Required';
+    locationGateMessage.textContent = customMessage || GEOFENCE_CONFIG.deniedMessage;
+    locationRetryBtn.classList.remove('hidden');
+    locationRetryBtn.disabled = false;
+    locationRetryBtn.textContent = 'Check Location Again';
 
-    const diagParts = [];
-    if (detectedClientIp) diagParts.push(`Detected Network IP: ${detectedClientIp}`);
-    if (detectedDistanceMeters !== null) diagParts.push(`Distance from school: ${detectedDistanceMeters}m`);
-    wifiDiagText.textContent = diagParts.length > 0 ? diagParts.join(' • ') : 'Offline, location unavailable, or restricted network';
+    locationDiagText.textContent =
+      detectedDistanceMeters !== null
+        ? `Distance from campus: ${detectedDistanceMeters}m (must be within ${GEOFENCE_CONFIG.maxRadiusMeters}m)`
+        : 'Location unavailable or permission denied';
   }
 
-  function showWifiCheckingScreen() {
-    wifiGateScreen.classList.remove('hidden');
-    wifiIconBadge.classList.add('checking');
-    wifiGateTitle.textContent = 'Checking School Wi-Fi...';
-    wifiGateMessage.textContent = 'Verifying that your device is on campus and connected to CREC Employee Wifi or CREC Guest Wifi.';
-    wifiRetryBtn.classList.add('hidden');
-    wifiDiagText.textContent = '';
+  function showLocationCheckingScreen() {
+    locationGateScreen.classList.remove('hidden');
+    locationIconBadge.classList.add('checking');
+    locationGateTitle.textContent = 'Checking Campus Location...';
+    locationGateMessage.textContent = 'Verifying that your device is physically on the Aerospace Elementary campus.';
+    locationRetryBtn.classList.add('hidden');
+    locationDiagText.textContent = '';
   }
 
-  async function enforceSchoolWifiGate(onAllowedCallback) {
-    showWifiCheckingScreen();
-    const check = await verifySchoolWifi();
+  async function enforceLocationGate(onAllowedCallback) {
+    showLocationCheckingScreen();
+    const check = await verifyGeofence();
     if (!check.allowed) {
-      showWifiDeniedScreen(check.reason);
+      showLocationDeniedScreen(check.reason);
       return false;
     }
 
-    wifiGateScreen.classList.add('hidden');
+    locationGateScreen.classList.add('hidden');
     if (typeof onAllowedCallback === 'function') {
       onAllowedCallback();
     }
     return true;
   }
 
-  async function recheckWifiGate() {
-    wifiRetryBtn.disabled = true;
-    wifiRetryBtn.textContent = 'Checking...';
-    await enforceSchoolWifiGate(() => {
+  async function recheckLocationGate() {
+    locationRetryBtn.disabled = true;
+    locationRetryBtn.textContent = 'Checking...';
+    await enforceLocationGate(() => {
       const savedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
       if (isTokenValid(savedToken)) {
         showSignedInUI(savedToken);
@@ -1021,21 +891,11 @@
     });
   }
 
-  window.addEventListener('offline', () => {
-    showWifiDeniedScreen(WIFI_CONFIG.deniedMessage);
-  });
-
-  window.addEventListener('online', () => {
-    if (!wifiGateScreen.classList.contains('hidden')) {
-      recheckWifiGate();
-    }
-  });
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      verifySchoolWifi().then(check => {
+      verifyGeofence().then(check => {
         if (!check.allowed) {
-          showWifiDeniedScreen(check.reason);
+          showLocationDeniedScreen(check.reason);
         }
       });
     }
@@ -1131,9 +991,9 @@
       showAuthError('Google sign-in did not return credentials. Please try again.');
       return;
     }
-    const wifiCheck = await verifySchoolWifi();
-    if (!wifiCheck.allowed) {
-      showWifiDeniedScreen(wifiCheck.reason);
+    const geoCheck = await verifyGeofence();
+    if (!geoCheck.allowed) {
+      showLocationDeniedScreen(geoCheck.reason);
       return;
     }
     showSignedInUI(response.credential);
@@ -1203,9 +1063,9 @@
 
   /* ==================== FETCH SINGLE USER & WELCOME DATA ==================== */
   async function loadUserRecord() {
-    const wifiCheck = await verifySchoolWifi();
-    if (!wifiCheck.allowed) {
-      showWifiDeniedScreen(wifiCheck.reason);
+    const geoCheck = await verifyGeofence();
+    if (!geoCheck.allowed) {
+      showLocationDeniedScreen(geoCheck.reason);
       return;
     }
 
@@ -1219,12 +1079,12 @@
     syncBtn.textContent = 'Syncing...';
 
     try {
-      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}&clientIp=${encodeURIComponent(detectedClientIp || '')}`;
+      const url = `${SCRIPT_URL}?action=me&idToken=${encodeURIComponent(idToken)}`;
       const res = await fetch(url);
       const json = await res.json();
 
-      if (json.status === 'wifi_restricted') {
-        showWifiDeniedScreen(json.message || WIFI_CONFIG.deniedMessage);
+      if (json.status === 'location_restricted' || json.status === 'wifi_restricted') {
+        showLocationDeniedScreen(json.message || GEOFENCE_CONFIG.deniedMessage);
         return;
       }
 
@@ -1329,10 +1189,10 @@
   async function toggleMyStatus() {
     if (!currentUser) return;
 
-    // Re-verify school Wi-Fi and geofence immediately before recording check-in/check-out
-    const wifiCheck = await verifySchoolWifi();
-    if (!wifiCheck.allowed) {
-      showWifiDeniedScreen(wifiCheck.reason);
+    // Re-verify campus geofence immediately before recording check-in/check-out
+    const geoCheck = await verifyGeofence();
+    if (!geoCheck.allowed) {
+      showLocationDeniedScreen(geoCheck.reason);
       return;
     }
 
@@ -1355,16 +1215,15 @@
         body: JSON.stringify({
           idToken: idToken,
           col: currentUser.col,
-          newStatus: newStatus,
-          clientIp: detectedClientIp || ''
+          newStatus: newStatus
         })
       });
       const json = await res.json();
 
-      if (json.status === 'wifi_restricted') {
+      if (json.status === 'location_restricted' || json.status === 'wifi_restricted') {
         currentUser.status = previousStatus;
         renderUserTile();
-        showWifiDeniedScreen(json.message || WIFI_CONFIG.deniedMessage);
+        showLocationDeniedScreen(json.message || GEOFENCE_CONFIG.deniedMessage);
         return;
       }
 
@@ -1632,7 +1491,7 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    enforceSchoolWifiGate(() => {
+    enforceLocationGate(() => {
       authScreen.classList.remove('hidden');
       initGoogleAuth();
     });
