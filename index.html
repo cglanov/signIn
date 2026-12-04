@@ -52,7 +52,7 @@
       display: none !important;
     }
 
-    /* ==================== 0. SCHOOL WI-FI GATE ==================== */
+    /* ==================== 0. SCHOOL WI-FI & GEOFENCE GATE ==================== */
     .wifi-screen {
       position: fixed;
       inset: 0;
@@ -643,7 +643,7 @@
 </head>
 <body>
 
-<!-- 0. School Wi-Fi Verification Gate -->
+<!-- 0. School Wi-Fi & Geofence Verification Gate -->
 <div class="wifi-screen" id="wifiGateScreen">
   <div class="wifi-card">
     <div class="wifi-icon-badge checking" id="wifiIconBadge" aria-hidden="true">
@@ -655,7 +655,7 @@
       </svg>
     </div>
     <h1 id="wifiGateTitle">Checking School Wi-Fi...</h1>
-    <p id="wifiGateMessage">Verifying that your device is connected to the school network.</p>
+    <p id="wifiGateMessage">Verifying that your device is on campus and connected to the school network.</p>
     <div class="allowed-wifi-list">
       <span class="wifi-pill">CREC Employee Wifi</span>
       <span class="wifi-pill">CREC Guest Wifi</span>
@@ -738,26 +738,17 @@
   const GOOGLE_CLIENT_ID = '56447461480-e0rhaeb801n32go88fkrnonf6gbcpj9s.apps.googleusercontent.com';
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
 
-  /**
-   * SCHOOL WI-FI / NETWORK CONFIGURATION
-   * Because web browsers cannot read raw Wi-Fi SSID names directly for security/privacy,
-   * configure your school's outbound public IP(s) / CIDR range(s) used by
-   * 'CREC Employee Wifi' and 'CREC Guest Wifi' below (and in your Apps Script backend).
-   */
   const WIFI_CONFIG = {
     allowedSSIDs: ['CREC Employee Wifi', 'CREC Guest Wifi'],
-
-    // Add CREC / Aerospace Elementary's public IPv4/IPv6 addresses, prefixes, or CIDR blocks.
-    // Examples: ['204.60.112.45'] or ['204.60.112.0/24'] or prefix ['204.60.']
-    allowedPublicIPs: [
-      // '149.19.42.10'
-    ],
-
-    // Optional: An internal school intranet URL that only resolves when connected to
-    // 'CREC Employee Wifi' or 'CREC Guest Wifi' (e.g. 'http://intranet.crec.org/favicon.ico')
+    allowedPublicIPs: ['149.19.42.10'],
     internalProbeUrl: '',
-
-    // Message displayed when the user is not on the school premises / school Wi-Fi
+    geofence: {
+      enabled: true,
+      schoolLat: 41.639946589229474,
+      schoolLng: -72.65705528225415,
+      maxRadiusMeters: 85,
+      maxAccuracyMeters: 500
+    },
     deniedMessage:
       'You must be on the school premises signed in to the school Wi-Fi (CREC Employee Wifi or CREC Guest Wifi) in order to sign in.'
   };
@@ -769,6 +760,7 @@
   let clockInterval = null;
   let googleInitialized = false;
   let detectedClientIp = '';
+  let detectedDistanceMeters = null;
 
   const wifiGateScreen = document.getElementById('wifiGateScreen');
   const wifiIconBadge = document.getElementById('wifiIconBadge');
@@ -797,7 +789,7 @@
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
 
-  /* ==================== SCHOOL WI-FI VERIFICATION ==================== */
+  /* ==================== SCHOOL WI-FI & GEOFENCE VERIFICATION ==================== */
   function ipv4ToInt(ip) {
     const parts = String(ip || '').trim().split('.');
     if (parts.length !== 4) return null;
@@ -874,10 +866,58 @@
     }
   }
 
+  function getDistanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = deg => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function verifyGeofence() {
+    return new Promise((resolve) => {
+      if (!WIFI_CONFIG.geofence || !WIFI_CONFIG.geofence.enabled) {
+        resolve({ allowed: true });
+        return;
+      }
+      if (!navigator.geolocation) {
+        resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          if (accuracy > WIFI_CONFIG.geofence.maxAccuracyMeters) {
+            resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage });
+            return;
+          }
+          const dist = getDistanceMeters(
+            latitude,
+            longitude,
+            WIFI_CONFIG.geofence.schoolLat,
+            WIFI_CONFIG.geofence.schoolLng
+          );
+          detectedDistanceMeters = Math.round(dist);
+          resolve({
+            allowed: dist <= WIFI_CONFIG.geofence.maxRadiusMeters,
+            reason: dist <= WIFI_CONFIG.geofence.maxRadiusMeters ? '' : WIFI_CONFIG.deniedMessage
+          });
+        },
+        () => resolve({ allowed: false, reason: WIFI_CONFIG.deniedMessage }),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+    });
+  }
+
   /**
    * Returns { allowed: boolean, reason?: string, ip?: string }
    */
   async function verifySchoolWifi() {
+    detectedDistanceMeters = null;
+
     if (!navigator.onLine) {
       return { allowed: false, reason: WIFI_CONFIG.deniedMessage };
     }
@@ -918,6 +958,10 @@
       }
     }
 
+    // 4. Verify device is physically within the school geofence radius
+    const geo = await verifyGeofence();
+    if (!geo.allowed) return geo;
+
     return { allowed: true, ip };
   }
 
@@ -933,14 +977,18 @@
     wifiRetryBtn.classList.remove('hidden');
     wifiRetryBtn.disabled = false;
     wifiRetryBtn.textContent = 'Check Wi-Fi Connection Again';
-    wifiDiagText.textContent = detectedClientIp ? `Detected Network IP: ${detectedClientIp}` : 'Offline or restricted network';
+
+    const diagParts = [];
+    if (detectedClientIp) diagParts.push(`Detected Network IP: ${detectedClientIp}`);
+    if (detectedDistanceMeters !== null) diagParts.push(`Distance from school: ${detectedDistanceMeters}m`);
+    wifiDiagText.textContent = diagParts.length > 0 ? diagParts.join(' • ') : 'Offline, location unavailable, or restricted network';
   }
 
   function showWifiCheckingScreen() {
     wifiGateScreen.classList.remove('hidden');
     wifiIconBadge.classList.add('checking');
     wifiGateTitle.textContent = 'Checking School Wi-Fi...';
-    wifiGateMessage.textContent = 'Verifying that your device is connected to CREC Employee Wifi or CREC Guest Wifi.';
+    wifiGateMessage.textContent = 'Verifying that your device is on campus and connected to CREC Employee Wifi or CREC Guest Wifi.';
     wifiRetryBtn.classList.add('hidden');
     wifiDiagText.textContent = '';
   }
@@ -1282,7 +1330,7 @@
   async function toggleMyStatus() {
     if (!currentUser) return;
 
-    // Re-verify school Wi-Fi immediately before recording check-in/check-out
+    // Re-verify school Wi-Fi and geofence immediately before recording check-in/check-out
     const wifiCheck = await verifySchoolWifi();
     if (!wifiCheck.allowed) {
       showWifiDeniedScreen(wifiCheck.reason);
