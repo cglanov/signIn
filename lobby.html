@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aerospace Elementary — Lobby Check-In QR</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0f294a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .card {
+      background: #ffffff;
+      color: #1c1c1e;
+      border-radius: 32px;
+      padding: 44px 56px;
+      width: min(90vw, 620px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 3.5vw, 40px);
+      font-weight: 800;
+      color: #0f294a;
+    }
+    p {
+      margin: 0 0 28px;
+      color: #4a4a4f;
+      font-size: clamp(16px, 2vw, 22px);
+      line-height: 1.4;
+    }
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 320px;
+      height: 320px;
+      margin: 0 auto 24px;
+    }
+    #qrcode img, #qrcode canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 12px;
+      background: #e5e5ea;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 100%;
+      background: #007aff;
+      transition: width 0.25s linear;
+    }
+    .status {
+      font-size: 18px;
+      color: #6e6e73;
+      font-weight: 600;
+    }
+    .error-banner {
+      display: none;
+      padding: 20px 24px;
+      border-radius: 16px;
+      background: #ffeceb;
+      color: #c92a2a;
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Staff Check-In</h1>
+    <p>Scan with your phone camera and sign in with your CREC Google account.</p>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div id="qrView" style="width: 100%;">
+      <div id="qrcode"></div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="status" id="statusLabel">Connecting to check-in server...</div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzuBXmj7Ou8PMjbP298Rd4sX1qEgOBUJQRZHX46XQYVF2GfSxcNSVdKQGdKovsHCc4EHw/exec';
+    const CHECKIN_BASE_URL = 'https://cglanov.github.io/signIn/';
+    const STORAGE_KEY = 'aerospace_lobby_display_key';
+
+    let tokenBatch = [];
+    let clockOffsetMs = 0;
+    let lastRenderedStep = null;
+    let isFetching = false;
+
+    function resolveLobbyKey() {
+      const params = new URLSearchParams(window.location.search);
+      const urlKey = (params.get('key') || '').trim();
+      if (urlKey) {
+        try { localStorage.setItem(STORAGE_KEY, urlKey); } catch (e) {}
+        return urlKey;
+      }
+      try {
+        return localStorage.getItem(STORAGE_KEY) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function showFatalConfigError(msg) {
+      document.getElementById('qrView').style.display = 'none';
+      const banner = document.getElementById('errorBanner');
+      banner.textContent = msg;
+      banner.style.display = 'block';
+    }
+
+    async function fetchBatch() {
+      if (isFetching) return;
+      const key = resolveLobbyKey();
+      if (!key) {
+        showFatalConfigError('Missing lobby key. Add ?key=YOUR_LOBBY_DISPLAY_KEY to the ScreenCloud URL.');
+        return;
+      }
+
+      isFetching = true;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=qrBatch&lobbyKey=${encodeURIComponent(key)}`);
+        const json = await res.json();
+
+        if (json.status === 'unauthorized') {
+          try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+          showFatalConfigError(json.message || 'Invalid lobby display key in ScreenCloud URL.');
+          return;
+        }
+
+        if (json.status === 'success' && Array.isArray(json.tokens)) {
+          clockOffsetMs = json.serverNowMs - Date.now();
+          tokenBatch = json.tokens;
+          document.getElementById('errorBanner').style.display = 'none';
+          document.getElementById('qrView').style.display = 'block';
+        }
+      } catch (err) {
+        document.getElementById('statusLabel').textContent = 'Reconnecting to server...';
+      } finally {
+        isFetching = false;
+      }
+    }
+
+    function tick() {
+      if (tokenBatch.length === 0) return;
+
+      const estimatedServerNow = Date.now() + clockOffsetMs;
+      const active = tokenBatch.find(
+        tok => estimatedServerNow >= tok.validFromMs && estimatedServerNow < tok.validUntilMs
+      );
+
+      // Prefetch next 5-minute batch when 2 or fewer tokens remain
+      const remaining = tokenBatch.filter(tok => tok.validUntilMs > estimatedServerNow);
+      if (remaining.length <= 2) {
+        fetchBatch();
+      }
+
+      if (!active) return;
+
+      if (active.t !== lastRenderedStep) {
+        lastRenderedStep = active.t;
+        const targetUrl = `${CHECKIN_BASE_URL}?t=${encodeURIComponent(active.t)}&sig=${encodeURIComponent(active.sig)}`;
+        const qrContainer = document.getElementById('qrcode');
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: targetUrl,
+          width: 320,
+          height: 320,
+          colorDark: '#0f294a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+
+      const totalMs = active.validUntilMs - active.validFromMs;
+      const leftMs = Math.max(0, active.validUntilMs - estimatedServerNow);
+      const pct = Math.max(0, Math.min(100, (leftMs / totalMs) * 100));
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('statusLabel').textContent = `Code refreshes in ${Math.ceil(leftMs / 1000)}s`;
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await fetchBatch();
+      tick();
+      setInterval(tick, 250);
+      // Safety net retry if initial fetch failed due to temporary network drop
+      setInterval(() => {
+        if (tokenBatch.length === 0) fetchBatch();
+      }, 10000);
+    });
+  </script>
+</body>
+</html>
