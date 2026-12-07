@@ -750,10 +750,11 @@
     try {
       const res = await fetch(`${SCRIPT_URL}?action=all`);
       const json = await res.json();
-      if (json.status !== 'success' || !Array.isArray(json.staff)) {
+      const staffList = json.data || json.staff;
+      if (json.status !== 'success' || !Array.isArray(staffList)) {
         throw new Error(json.message || 'Could not load staff list');
       }
-      allStaff = json.staff;
+      allStaff = staffList;
       renderAllStaffGrid();
     } catch (err) {
       singleTileMount.innerHTML = `<div class="status-banner error" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
