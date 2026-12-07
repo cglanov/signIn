@@ -9,7 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Check-In" />
-  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
   <link rel="manifest" href="manifest.json" />
 
   <!-- Google Identity Services -->
@@ -547,6 +548,31 @@
       grid-column: 1 / -1;
     }
 
+    /* ==================== 4. ALL-STAFF KIOSK GRID ==================== */
+    .kiosk-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+      width: 100%;
+      padding: 20px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-content: start;
+    }
+
+    .kiosk-grid .person-btn {
+      min-height: 150px;
+      padding: 22px 16px;
+    }
+
+    .kiosk-grid .last-name {
+      font-size: 24px;
+    }
+
+    .kiosk-grid .first-name {
+      font-size: 17px;
+    }
+
     @media (max-width: 480px) {
       .time-value {
         font-size: 21px;
@@ -580,18 +606,18 @@
   </div>
 </div>
 
-<!-- Main Authenticated Shell -->
+<!-- Main Authenticated / Kiosk Shell -->
 <div class="app-shell hidden" id="appShell">
   <div class="top-bar">
     <span class="user-email" id="userEmailLabel">Signed in</span>
     <div class="top-actions">
       <button class="nav-btn hidden" id="toWelcomeBtn" onclick="showWelcomeScreen()">Welcome Board</button>
       <button class="nav-btn" id="syncBtn" onclick="loadUserRecord()">Refresh</button>
-      <button class="nav-btn danger" onclick="signOutGoogle()">Sign Out</button>
+      <button class="nav-btn danger" id="signOutBtn" onclick="signOutGoogle()">Sign Out</button>
     </div>
   </div>
 
-  <!-- 2. Single-User Check-In / Check-Out Screen -->
+  <!-- 2. Single-User Check-In / Check-Out Screen (or All-Staff Kiosk Grid) -->
   <main class="checkin-view" id="checkinView">
     <div class="checkin-container" id="checkinContainer">
       <div class="time-comparison-card" id="timeComparisonCard">
@@ -651,6 +677,11 @@
   let clockInterval = null;
   let googleInitialized = false;
 
+  // All-Staff Kiosk Mode state
+  let isKioskMode = false;
+  let allStaff = [];
+  let armedCol = null;
+
   const qrRequiredScreen = document.getElementById('qrRequiredScreen');
   const qrRequiredMsg = document.getElementById('qrRequiredMsg');
   const authScreen = document.getElementById('authScreen');
@@ -658,9 +689,12 @@
   const appShell = document.getElementById('appShell');
   const userEmailLabel = document.getElementById('userEmailLabel');
   const syncBtn = document.getElementById('syncBtn');
+  const signOutBtn = document.getElementById('signOutBtn');
   const toWelcomeBtn = document.getElementById('toWelcomeBtn');
 
   const checkinView = document.getElementById('checkinView');
+  const checkinContainer = document.getElementById('checkinContainer');
+  const timeComparisonCard = document.getElementById('timeComparisonCard');
   const singleTileMount = document.getElementById('singleTileMount');
   const actionFeedbackBanner = document.getElementById('actionFeedbackBanner');
   const contractTimeLabel = document.getElementById('contractTimeLabel');
@@ -672,6 +706,141 @@
   const welcomeScheduleBadge = document.getElementById('welcomeScheduleBadge');
   const welcomeViewport = document.getElementById('welcomeViewport');
   const welcomeGrid = document.getElementById('welcomeGrid');
+
+  /* ==================== ROUTE DETECTION (KIOSK VS QR) ==================== */
+  function detectKioskMode() {
+    const params = new URLSearchParams(window.location.search);
+    const hasQrParams = params.has('t') || params.has('sig');
+    if (hasQrParams) return false;
+
+    const isStandalone =
+      window.navigator.standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+
+    return params.get('kiosk') === '1' || params.get('mode') === 'all' || isStandalone;
+  }
+
+  /* ==================== ALL-STAFF KIOSK MODE (NO SIGN-IN) ==================== */
+  async function initKioskMode() {
+    isKioskMode = true;
+    qrRequiredScreen.classList.add('hidden');
+    authScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+
+    userEmailLabel.textContent = 'Aerospace Elementary — Staff Check-In';
+    signOutBtn.classList.add('hidden');
+    toWelcomeBtn.classList.add('hidden');
+    syncBtn.onclick = loadAllStaffKiosk;
+
+    checkinView.style.justifyContent = 'flex-start';
+    checkinView.style.padding = '0';
+    checkinContainer.style.maxWidth = '100%';
+    checkinContainer.style.height = '100%';
+    timeComparisonCard.classList.add('hidden');
+    singleTileMount.className = 'kiosk-grid';
+
+    await loadAllStaffKiosk();
+  }
+
+  async function loadAllStaffKiosk() {
+    syncBtn.disabled = true;
+    syncBtn.textContent = 'Syncing...';
+    armedCol = null;
+
+    try {
+      const res = await fetch(`${SCRIPT_URL}?action=all`);
+      const json = await res.json();
+      if (json.status !== 'success' || !Array.isArray(json.staff)) {
+        throw new Error(json.message || 'Could not load staff list');
+      }
+      allStaff = json.staff;
+      renderAllStaffGrid();
+    } catch (err) {
+      singleTileMount.innerHTML = `<div class="status-banner error" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
+      console.error(err);
+    } finally {
+      syncBtn.disabled = false;
+      syncBtn.textContent = 'Refresh';
+    }
+  }
+
+  function renderAllStaffGrid() {
+    singleTileMount.innerHTML = '';
+
+    allStaff.forEach(person => {
+      const isSignedIn = person.status === 'signed in';
+      const isThisArmed = armedCol === person.col;
+
+      const card = document.createElement('div');
+      card.className = `person-btn${isThisArmed ? ' armed' : ''}`;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+
+      card.innerHTML = `
+        <span class="status-pill ${isSignedIn ? 'in' : 'out'}">${isSignedIn ? 'Signed In' : 'Signed Out'}</span>
+        <div class="last-name">${escapeHtml(person.lastName)}</div>
+        <div class="first-name">${escapeHtml(person.firstName)}</div>
+      `;
+
+      card.onclick = (e) => {
+        e.stopPropagation();
+        armedCol = isThisArmed ? null : person.col;
+        renderAllStaffGrid();
+      };
+
+      if (isThisArmed) {
+        const overlay = document.createElement('div');
+        overlay.className = 'confirm-overlay';
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.className = 'confirm-action-btn';
+        confirmBtn.textContent = isSignedIn ? 'Sign out?' : 'Sign in?';
+        confirmBtn.onclick = async (e) => {
+          e.stopPropagation();
+          armedCol = null;
+          await toggleKioskPerson(person);
+        };
+
+        const cancelHint = document.createElement('div');
+        cancelHint.className = 'confirm-cancel-hint';
+        cancelHint.textContent = 'Tap outside to cancel';
+
+        overlay.appendChild(confirmBtn);
+        overlay.appendChild(cancelHint);
+        card.appendChild(overlay);
+      }
+
+      singleTileMount.appendChild(card);
+    });
+  }
+
+  async function toggleKioskPerson(person) {
+    const previousStatus = person.status;
+    const newStatus = previousStatus === 'signed out' ? 'signed in' : 'signed out';
+    person.status = newStatus;
+    renderAllStaffGrid();
+
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'kioskToggle',
+          col: person.col,
+          newStatus: newStatus
+        })
+      });
+      const json = await res.json();
+      if (json.status !== 'success') {
+        throw new Error(json.message || 'Update failed');
+      }
+    } catch (err) {
+      person.status = previousStatus;
+      renderAllStaffGrid();
+      alert(`Could not update ${person.firstName} ${person.lastName}: ${err.message}`);
+      console.error(err);
+    }
+  }
 
   /* ==================== LOBBY QR GATE ==================== */
   function captureAndValidateLobbyQr() {
@@ -875,7 +1044,12 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (isArmed && !e.target.closest('.person-btn')) {
+    if (isKioskMode && armedCol !== null && !e.target.closest('.person-btn')) {
+      armedCol = null;
+      renderAllStaffGrid();
+      return;
+    }
+    if (!isKioskMode && isArmed && !e.target.closest('.person-btn')) {
       isArmed = false;
       renderUserTile();
     }
@@ -1309,6 +1483,12 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+
+    if (detectKioskMode()) {
+      initKioskMode();
+      return;
+    }
+
     const qrCheck = captureAndValidateLobbyQr();
     if (!qrCheck.valid) {
       showQrRequiredScreen(qrCheck.reason);
@@ -1321,3 +1501,4 @@
 </script>
 </body>
 </html>
+```[cite: 2]
