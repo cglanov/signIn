@@ -147,7 +147,14 @@
       flex-shrink: 0;
     }
 
+    .top-bar.kiosk-top-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+    }
+
     .user-email {
+      min-width: 0;
       font-size: 13px;
       font-weight: 500;
       color: var(--muted);
@@ -156,11 +163,22 @@
       white-space: nowrap;
     }
 
+    .top-bar-clock {
+      justify-self: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
     .top-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
+      justify-self: end;
     }
 
     .nav-btn {
@@ -738,6 +756,12 @@
     }
 
     @media (max-width: 640px) {
+      .top-bar {
+        padding: 10px 14px;
+      }
+      .top-bar-clock {
+        font-size: 16px;
+      }
       .kiosk-controls {
         padding: 10px 14px;
       }
@@ -790,8 +814,9 @@
 
 <!-- Main Authenticated / Kiosk Shell -->
 <div class="app-shell hidden" id="appShell">
-  <div class="top-bar">
+  <div class="top-bar" id="topBar">
     <span class="user-email" id="userEmailLabel">Signed in</span>
+    <div class="top-bar-clock hidden" id="kioskTopClock" aria-live="off">--:--:--</div>
     <div class="top-actions">
       <button class="nav-btn hidden" id="toWelcomeBtn" onclick="showWelcomeScreen()">Welcome Board</button>
       <button class="nav-btn" id="syncBtn" onclick="loadUserRecord()">Refresh</button>
@@ -906,14 +931,15 @@
   let kioskSortMode = 'signed_out_first'; // 'signed_out_first' | 'signed_in_first'
   let kioskSearchQuery = '';
   let kioskDayPeriod = null; // 'am' | 'pm'
-  let kioskPeriodInterval = null;
 
   const qrRequiredScreen = document.getElementById('qrRequiredScreen');
   const qrRequiredMsg = document.getElementById('qrRequiredMsg');
   const authScreen = document.getElementById('authScreen');
   const authError = document.getElementById('authError');
   const appShell = document.getElementById('appShell');
+  const topBar = document.getElementById('topBar');
   const userEmailLabel = document.getElementById('userEmailLabel');
+  const kioskTopClock = document.getElementById('kioskTopClock');
   const syncBtn = document.getElementById('syncBtn');
   const signOutBtn = document.getElementById('signOutBtn');
   const toWelcomeBtn = document.getElementById('toWelcomeBtn');
@@ -976,6 +1002,17 @@
     armedCol = null;
     updateKioskSortButtons();
     renderAllStaffGrid();
+  }
+
+  function clearKioskSearch(shouldFocus = false) {
+    kioskSearchInput.value = '';
+    kioskSearchQuery = '';
+    kioskSearchClear.classList.add('hidden');
+    if (shouldFocus) {
+      kioskSearchInput.focus();
+    } else {
+      kioskSearchInput.blur();
+    }
   }
 
   function checkKioskPeriodRollover() {
@@ -1045,7 +1082,9 @@
     authScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
 
+    topBar.classList.add('kiosk-top-bar');
     userEmailLabel.textContent = 'Aerospace Elementary — Staff Check-In';
+    kioskTopClock.classList.remove('hidden');
     signOutBtn.classList.add('hidden');
     toWelcomeBtn.classList.add('hidden');
     syncBtn.onclick = loadAllStaffKiosk;
@@ -1060,9 +1099,8 @@
     kioskSortMode = getDefaultKioskSortMode(kioskDayPeriod);
     updateKioskSortButtons();
 
-    // Auto-update default sort if the kiosk stays open across noon or midnight
-    if (kioskPeriodInterval) clearInterval(kioskPeriodInterval);
-    kioskPeriodInterval = setInterval(checkKioskPeriodRollover, 60000);
+    // Start live clock for center-top display & automatic noon/midnight rollover
+    startLiveClock();
 
     sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
     sortInFirstBtn.addEventListener('click', () => setKioskSortMode('signed_in_first'));
@@ -1075,12 +1113,9 @@
     });
 
     kioskSearchClear.addEventListener('click', () => {
-      kioskSearchInput.value = '';
-      kioskSearchQuery = '';
-      kioskSearchClear.classList.add('hidden');
+      clearKioskSearch(true);
       armedCol = null;
       renderAllStaffGrid();
-      kioskSearchInput.focus();
     });
 
     await loadAllStaffKiosk();
@@ -1180,6 +1215,12 @@
     const previousStatus = person.status;
     const newStatus = previousStatus === 'signed out' ? 'signed in' : 'signed out';
     person.status = newStatus;
+
+    // Clear search bar and dismiss keyboard immediately after sign-in / sign-out
+    if (kioskSearchQuery.length > 0) {
+      clearKioskSearch(false);
+    }
+
     renderAllStaffGrid();
 
     try {
@@ -1265,8 +1306,19 @@
       month: 'short',
       day: 'numeric'
     });
-    document.getElementById('liveClockTime').textContent = timeStr;
-    document.getElementById('liveClockDate').textContent = dateStr;
+
+    const liveClockTime = document.getElementById('liveClockTime');
+    const liveClockDate = document.getElementById('liveClockDate');
+    if (liveClockTime) liveClockTime.textContent = timeStr;
+    if (liveClockDate) liveClockDate.textContent = dateStr;
+
+    if (kioskTopClock) {
+      kioskTopClock.textContent = timeStr;
+    }
+
+    if (isKioskMode) {
+      checkKioskPeriodRollover();
+    }
   }
 
   function startLiveClock() {
