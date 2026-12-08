@@ -983,6 +983,12 @@
   const TOKEN_STORAGE_KEY = 'staff_checkin_google_id_token';
   const QR_STEP_SECONDS = 30;
 
+  // Idle-only background sync tuning for all-staff kiosk mode
+  const KIOSK_BG_SYNC_INTERVAL_MS = 60000;   // Target refresh cadence when idle (60s)
+  const KIOSK_BG_CHECK_TICK_MS = 15000;      // How often to check if kiosk is idle and due for sync
+  const KIOSK_IDLE_THRESHOLD_MS = 20000;     // Minimum quiet time since last touch/scroll/key (20s)
+  const KIOSK_WAKE_STALE_MS = 15000;         // Refresh on wake/focus if last sync is older than 15s
+
   let idToken = null;
   let qrT = null;
   let qrSig = null;
@@ -999,6 +1005,12 @@
   let kioskSortMode = 'signed_out_first'; // 'signed_out_first' | 'signed_in_first'
   let kioskSearchQuery = '';
   let kioskDayPeriod = null; // 'am' | 'pm'
+  let kioskToggleSeq = 0;
+  let pendingKioskUpdates = new Map(); // col -> { status, reqId }
+  let isKioskSyncing = false;
+  let lastKioskInteractionAt = Date.now();
+  let lastSuccessfulKioskSyncAt = 0;
+  let kioskBgCheckInterval = null;
 
   const qrRequiredScreen = document.getElementById('qrRequiredScreen');
   const qrRequiredMsg = document.getElementById('qrRequiredMsg');
@@ -1049,6 +1061,10 @@
   }
 
   /* ==================== ALL-STAFF KIOSK MODE (NO SIGN-IN) ==================== */
+  function markKioskInteraction() {
+    lastKioskInteractionAt = Date.now();
+  }
+
   function getCurrentDayPeriod() {
     return new Date().getHours() < 12 ? 'am' : 'pm';
   }
@@ -1099,6 +1115,55 @@
         renderAllStaffGrid();
       }
     }
+  }
+
+  function mergeRosterWithPending(serverRoster) {
+    return serverRoster.map(person => {
+      const pending = pendingKioskUpdates.get(person.col);
+      return pending ? { ...person, status: pending.status } : { ...person };
+    });
+  }
+
+  function hasRosterChanged(prevList, nextList) {
+    if (prevList.length !== nextList.length) return true;
+    for (let i = 0; i < prevList.length; i++) {
+      const a = prevList[i];
+      const b = nextList[i];
+      if (
+        a.col !== b.col ||
+        a.firstName !== b.firstName ||
+        a.lastName !== b.lastName ||
+        a.status !== b.status
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isKioskIdleForSync(minIdleMs = KIOSK_IDLE_THRESHOLD_MS) {
+    if (!isKioskMode) return false;
+    if (document.visibilityState !== 'visible') return false;
+    if (isKioskSyncing) return false;
+    if (pendingKioskUpdates.size > 0) return false;
+    if (armedCol !== null) return false;
+    if (kioskSearchQuery.trim() !== '') return false;
+    if (document.activeElement === kioskSearchInput) return false;
+    return (Date.now() - lastKioskInteractionAt) >= minIdleMs;
+  }
+
+  function maybeRunIdleKioskSync() {
+    if (!isKioskIdleForSync(KIOSK_IDLE_THRESHOLD_MS)) return;
+    if ((Date.now() - lastSuccessfulKioskSyncAt) < KIOSK_BG_SYNC_INTERVAL_MS) return;
+    loadAllStaffKiosk({ silent: true });
+  }
+
+  function maybeRunWakeKioskSync() {
+    if (!isKioskMode || document.visibilityState !== 'visible') return;
+    if (isKioskSyncing || pendingKioskUpdates.size > 0 || armedCol !== null) return;
+    if (kioskSearchQuery.trim() !== '' || document.activeElement === kioskSearchInput) return;
+    if ((Date.now() - lastSuccessfulKioskSyncAt) < KIOSK_WAKE_STALE_MS) return;
+    loadAllStaffKiosk({ silent: true });
   }
 
   function compareStaffByLastName(a, b) {
@@ -1162,7 +1227,22 @@
     // Start live clock for center-top display & automatic noon/midnight rollover
     startLiveClock();
 
-    kioskSyncBtn.addEventListener('click', loadAllStaffKiosk);
+    // Track touch, scroll, pointer, and keyboard activity so background sync only runs while idle
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'wheel'].forEach(evt => {
+      document.addEventListener(evt, markKioskInteraction, { passive: true });
+    });
+    singleTileMount.addEventListener('scroll', markKioskInteraction, { passive: true });
+
+    // Idle background sync checker + wake-from-sleep sync
+    if (kioskBgCheckInterval) clearInterval(kioskBgCheckInterval);
+    kioskBgCheckInterval = setInterval(maybeRunIdleKioskSync, KIOSK_BG_CHECK_TICK_MS);
+    document.addEventListener('visibilitychange', maybeRunWakeKioskSync);
+    window.addEventListener('focus', maybeRunWakeKioskSync);
+
+    kioskSyncBtn.addEventListener('click', () => {
+      markKioskInteraction();
+      loadAllStaffKiosk({ silent: false });
+    });
 
     if (sortOutFirstBtn) {
       sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
@@ -1172,6 +1252,7 @@
     }
 
     kioskSearchInput.addEventListener('input', () => {
+      markKioskInteraction();
       kioskSearchQuery = kioskSearchInput.value;
       kioskSearchClear.classList.toggle('hidden', kioskSearchQuery.length === 0);
       armedCol = null;
@@ -1179,18 +1260,25 @@
     });
 
     kioskSearchClear.addEventListener('click', () => {
+      markKioskInteraction();
       clearKioskSearch(true);
       armedCol = null;
       renderAllStaffGrid();
     });
 
-    await loadAllStaffKiosk();
+    await loadAllStaffKiosk({ silent: false });
   }
 
-  async function loadAllStaffKiosk() {
-    kioskSyncBtn.disabled = true;
-    kioskSyncBtn.textContent = 'Syncing...';
-    armedCol = null;
+  async function loadAllStaffKiosk({ silent = false } = {}) {
+    if (isKioskSyncing) return;
+    isKioskSyncing = true;
+
+    const interactionAtStart = lastKioskInteractionAt;
+    if (!silent) {
+      kioskSyncBtn.disabled = true;
+      kioskSyncBtn.textContent = 'Syncing...';
+      armedCol = null;
+    }
     checkKioskPeriodRollover();
 
     try {
@@ -1200,14 +1288,45 @@
       if (json.status !== 'success' || !Array.isArray(staffList)) {
         throw new Error(json.message || 'Could not load staff list');
       }
-      allStaff = staffList;
+
+      if (silent) {
+        // Abort applying if someone started interacting, searching, or tapping mid-fetch
+        if (
+          lastKioskInteractionAt !== interactionAtStart ||
+          pendingKioskUpdates.size > 0 ||
+          armedCol !== null ||
+          kioskSearchQuery.trim() !== '' ||
+          document.activeElement === kioskSearchInput
+        ) {
+          return;
+        }
+
+        lastSuccessfulKioskSyncAt = Date.now();
+        if (!hasRosterChanged(allStaff, staffList)) {
+          return;
+        }
+
+        const prevScrollTop = singleTileMount.scrollTop;
+        allStaff = staffList;
+        renderAllStaffGrid();
+        singleTileMount.scrollTop = prevScrollTop;
+        return;
+      }
+
+      allStaff = mergeRosterWithPending(staffList);
+      lastSuccessfulKioskSyncAt = Date.now();
       renderAllStaffGrid();
     } catch (err) {
-      singleTileMount.innerHTML = `<div class="status-banner error" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
+      if (!silent) {
+        singleTileMount.innerHTML = `<div class="status-banner error" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
+      }
       console.error(err);
     } finally {
-      kioskSyncBtn.disabled = false;
-      kioskSyncBtn.textContent = 'Refresh';
+      isKioskSyncing = false;
+      if (!silent) {
+        kioskSyncBtn.disabled = false;
+        kioskSyncBtn.textContent = 'Refresh';
+      }
     }
   }
 
@@ -1228,6 +1347,7 @@
 
     card.onclick = (e) => {
       e.stopPropagation();
+      markKioskInteraction();
       armedCol = isThisArmed ? null : person.col;
       renderAllStaffGrid();
     };
@@ -1241,6 +1361,7 @@
       confirmBtn.textContent = isSignedIn ? 'Sign out?' : 'Sign in?';
       confirmBtn.onclick = async (e) => {
         e.stopPropagation();
+        markKioskInteraction();
         armedCol = null;
         await toggleKioskPerson(person);
       };
@@ -1316,8 +1437,12 @@
   }
 
   async function toggleKioskPerson(person) {
+    const col = person.col;
     const previousStatus = person.status;
     const newStatus = previousStatus === 'signed out' ? 'signed in' : 'signed out';
+    const reqId = ++kioskToggleSeq;
+
+    pendingKioskUpdates.set(col, { status: newStatus, reqId });
     person.status = newStatus;
 
     // Clear search bar and dismiss keyboard immediately after sign-in / sign-out
@@ -1333,7 +1458,7 @@
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'kioskToggle',
-          col: person.col,
+          col: col,
           newStatus: newStatus
         })
       });
@@ -1341,9 +1466,32 @@
       if (json.status !== 'success') {
         throw new Error(json.message || 'Update failed');
       }
+
+      const currentPending = pendingKioskUpdates.get(col);
+      if (currentPending && currentPending.reqId === reqId) {
+        pendingKioskUpdates.delete(col);
+      }
+
+      // Sync every tile with the latest spreadsheet state returned by doPost
+      if (Array.isArray(json.data)) {
+        const merged = mergeRosterWithPending(json.data);
+        const changed = hasRosterChanged(allStaff, merged);
+        allStaff = merged;
+        lastSuccessfulKioskSyncAt = Date.now();
+
+        // Only re-render if nobody currently has another confirmation overlay open
+        if (changed && armedCol === null) {
+          renderAllStaffGrid();
+        }
+      }
     } catch (err) {
-      person.status = previousStatus;
-      renderAllStaffGrid();
+      const currentPending = pendingKioskUpdates.get(col);
+      if (currentPending && currentPending.reqId === reqId) {
+        pendingKioskUpdates.delete(col);
+        const target = allStaff.find(p => p.col === col);
+        if (target) target.status = previousStatus;
+        renderAllStaffGrid();
+      }
       alert(`Could not update ${person.firstName} ${person.lastName}: ${err.message}`);
       console.error(err);
     }
