@@ -128,7 +128,7 @@
       display: block;
     }
 
-    /* ==================== SHARED TOP BAR ==================== */
+    /* ==================== SHARED TOP BAR (SINGLE-USER ROUTE) ==================== */
     .app-shell {
       display: flex;
       flex-direction: column;
@@ -147,12 +147,6 @@
       flex-shrink: 0;
     }
 
-    .top-bar.kiosk-top-bar {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-    }
-
     .user-email {
       min-width: 0;
       font-size: 13px;
@@ -163,22 +157,11 @@
       white-space: nowrap;
     }
 
-    .top-bar-clock {
-      justify-self: center;
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--navy);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-
     .top-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-shrink: 0;
-      justify-self: end;
     }
 
     .nav-btn {
@@ -190,6 +173,7 @@
       background: var(--bg);
       color: var(--primary);
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .nav-btn:disabled {
@@ -586,12 +570,11 @@
     .kiosk-controls {
       background: var(--card);
       border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
+      padding: 10px 20px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
+      gap: 14px;
       flex-shrink: 0;
       z-index: 4;
     }
@@ -599,7 +582,9 @@
     .kiosk-search-wrap {
       position: relative;
       width: 100%;
-      max-width: 520px;
+      max-width: 340px;
+      justify-self: start;
+      min-width: 0;
     }
 
     .kiosk-search-icon {
@@ -615,8 +600,8 @@
 
     .kiosk-search-input {
       width: 100%;
-      padding: 10px 36px 10px 38px;
-      border-radius: 12px;
+      padding: 9px 34px 9px 36px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--text);
@@ -654,6 +639,29 @@
 
     .kiosk-search-clear:hover {
       background: #8e8e93;
+    }
+
+    .kiosk-inline-clock {
+      justify-self: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .kiosk-actions {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .kiosk-actions .nav-btn {
+      padding: 9px 15px;
+      font-size: 14px;
     }
 
     .sort-toggle-group {
@@ -726,7 +734,7 @@
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 16px;
       width: 100%;
-      padding: 20px;
+      padding: 16px 20px 20px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       align-content: start;
@@ -802,17 +810,35 @@
     }
 
     @media (max-width: 640px) {
-      .top-bar {
-        padding: 10px 14px;
-      }
-      .top-bar-clock {
-        font-size: 16px;
-      }
       .kiosk-controls {
-        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
       }
       .kiosk-search-wrap {
-        max-width: 100%;
+        flex: 1 1 auto;
+        max-width: none;
+      }
+      .kiosk-search-input {
+        font-size: 15px;
+        padding: 8px 30px 8px 32px;
+      }
+      .kiosk-search-icon {
+        left: 10px;
+        width: 15px;
+        height: 15px;
+      }
+      .kiosk-inline-clock {
+        font-size: 15px;
+        flex-shrink: 0;
+      }
+      .kiosk-actions .nav-btn {
+        padding: 8px 11px;
+        font-size: 13px;
+      }
+      .kiosk-grid {
+        padding: 12px 14px 16px;
       }
     }
 
@@ -853,7 +879,6 @@
 <div class="app-shell hidden" id="appShell">
   <div class="top-bar" id="topBar">
     <span class="user-email" id="userEmailLabel">Signed in</span>
-    <div class="top-bar-clock hidden" id="kioskTopClock" aria-live="off">--:--:--</div>
     <div class="top-actions">
       <button class="nav-btn hidden" id="toWelcomeBtn" onclick="showWelcomeScreen()">Welcome Board</button>
       <button class="nav-btn" id="syncBtn" onclick="loadUserRecord()">Refresh</button>
@@ -877,7 +902,7 @@
         </div>
       </div>
 
-      <!-- All-Staff Kiosk Controls (Search Bar; Sort Toggle Hidden) -->
+      <!-- All-Staff Kiosk Single Top Bar (Search + Center Clock + Refresh; Sort Toggle Hidden) -->
       <div class="kiosk-controls hidden" id="kioskControls">
         <div class="kiosk-search-wrap">
           <svg class="kiosk-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -901,6 +926,12 @@
             class="kiosk-search-clear hidden"
             aria-label="Clear search"
           >&times;</button>
+        </div>
+
+        <div class="kiosk-inline-clock" id="kioskTopClock" aria-live="off">--:--:--</div>
+
+        <div class="kiosk-actions">
+          <button type="button" class="nav-btn" id="kioskSyncBtn">Refresh</button>
         </div>
 
         <div class="sort-toggle-group hidden" role="group" aria-label="Sort staff by check-in status">
@@ -976,7 +1007,6 @@
   const appShell = document.getElementById('appShell');
   const topBar = document.getElementById('topBar');
   const userEmailLabel = document.getElementById('userEmailLabel');
-  const kioskTopClock = document.getElementById('kioskTopClock');
   const syncBtn = document.getElementById('syncBtn');
   const signOutBtn = document.getElementById('signOutBtn');
   const toWelcomeBtn = document.getElementById('toWelcomeBtn');
@@ -985,6 +1015,8 @@
   const checkinContainer = document.getElementById('checkinContainer');
   const timeComparisonCard = document.getElementById('timeComparisonCard');
   const kioskControls = document.getElementById('kioskControls');
+  const kioskTopClock = document.getElementById('kioskTopClock');
+  const kioskSyncBtn = document.getElementById('kioskSyncBtn');
   const kioskSearchInput = document.getElementById('kioskSearchInput');
   const kioskSearchClear = document.getElementById('kioskSearchClear');
   const sortOutFirstBtn = document.getElementById('sortOutFirstBtn');
@@ -1114,12 +1146,8 @@
     authScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
 
-    topBar.classList.add('kiosk-top-bar');
-    userEmailLabel.textContent = 'Aerospace Elementary — Staff Check-In';
-    kioskTopClock.classList.remove('hidden');
-    signOutBtn.classList.add('hidden');
-    toWelcomeBtn.classList.add('hidden');
-    syncBtn.onclick = loadAllStaffKiosk;
+    // Remove the upper header row completely so the inline controls sit flush at the top
+    topBar.classList.add('hidden');
 
     checkinView.classList.add('kiosk-mode');
     timeComparisonCard.classList.add('hidden');
@@ -1133,6 +1161,8 @@
 
     // Start live clock for center-top display & automatic noon/midnight rollover
     startLiveClock();
+
+    kioskSyncBtn.addEventListener('click', loadAllStaffKiosk);
 
     if (sortOutFirstBtn) {
       sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
@@ -1158,8 +1188,8 @@
   }
 
   async function loadAllStaffKiosk() {
-    syncBtn.disabled = true;
-    syncBtn.textContent = 'Syncing...';
+    kioskSyncBtn.disabled = true;
+    kioskSyncBtn.textContent = 'Syncing...';
     armedCol = null;
     checkKioskPeriodRollover();
 
@@ -1176,8 +1206,8 @@
       singleTileMount.innerHTML = `<div class="status-banner error" style="grid-column: 1 / -1;">${escapeHtml(err.message)}</div>`;
       console.error(err);
     } finally {
-      syncBtn.disabled = false;
-      syncBtn.textContent = 'Refresh';
+      kioskSyncBtn.disabled = false;
+      kioskSyncBtn.textContent = 'Refresh';
     }
   }
 
