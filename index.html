@@ -590,7 +590,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 12px;
       flex-shrink: 0;
       z-index: 4;
@@ -598,9 +598,8 @@
 
     .kiosk-search-wrap {
       position: relative;
-      flex: 1 1 240px;
-      min-width: 200px;
-      max-width: 440px;
+      width: 100%;
+      max-width: 520px;
     }
 
     .kiosk-search-icon {
@@ -691,8 +690,8 @@
     }
 
     .sort-dot {
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       flex-shrink: 0;
     }
@@ -733,6 +732,53 @@
       align-content: start;
     }
 
+    .kiosk-group-heading {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+
+    .kiosk-group-heading:not(:first-child) {
+      margin-top: 12px;
+    }
+
+    .kiosk-group-heading.in {
+      background: var(--green-bg);
+      border-color: rgba(52, 199, 89, 0.45);
+      color: #155724;
+    }
+
+    .kiosk-group-heading.out {
+      background: var(--amber-bg);
+      border-color: rgba(255, 149, 0, 0.45);
+      color: #8a4b00;
+    }
+
+    .kiosk-group-heading-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .kiosk-group-count {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      font-variant-numeric: tabular-nums;
+    }
+
     .kiosk-grid .person-btn {
       min-height: 150px;
       padding: 22px 16px;
@@ -767,15 +813,6 @@
       }
       .kiosk-search-wrap {
         max-width: 100%;
-      }
-      .sort-toggle-group {
-        width: 100%;
-      }
-      .sort-toggle-btn {
-        flex: 1;
-        justify-content: center;
-        padding: 8px 10px;
-        font-size: 13px;
       }
     }
 
@@ -840,7 +877,7 @@
         </div>
       </div>
 
-      <!-- All-Staff Kiosk Controls (Search + Signed In / Signed Out Sort Toggle) -->
+      <!-- All-Staff Kiosk Controls (Search Bar; Sort Toggle Hidden) -->
       <div class="kiosk-controls hidden" id="kioskControls">
         <div class="kiosk-search-wrap">
           <svg class="kiosk-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -866,7 +903,7 @@
           >&times;</button>
         </div>
 
-        <div class="sort-toggle-group" role="group" aria-label="Sort staff by check-in status">
+        <div class="sort-toggle-group hidden" role="group" aria-label="Sort staff by check-in status">
           <button type="button" id="sortOutFirstBtn" class="sort-toggle-btn" aria-pressed="false">
             <span class="sort-dot out" aria-hidden="true"></span>
             <span>Signed Out First</span>
@@ -990,10 +1027,14 @@
 
   function updateKioskSortButtons() {
     const outFirst = kioskSortMode === 'signed_out_first';
-    sortOutFirstBtn.classList.toggle('active', outFirst);
-    sortOutFirstBtn.setAttribute('aria-pressed', String(outFirst));
-    sortInFirstBtn.classList.toggle('active', !outFirst);
-    sortInFirstBtn.setAttribute('aria-pressed', String(!outFirst));
+    if (sortOutFirstBtn) {
+      sortOutFirstBtn.classList.toggle('active', outFirst);
+      sortOutFirstBtn.setAttribute('aria-pressed', String(outFirst));
+    }
+    if (sortInFirstBtn) {
+      sortInFirstBtn.classList.toggle('active', !outFirst);
+      sortInFirstBtn.setAttribute('aria-pressed', String(!outFirst));
+    }
   }
 
   function setKioskSortMode(mode) {
@@ -1028,11 +1069,26 @@
     }
   }
 
-  function getSortedFilteredStaff() {
+  function compareStaffByLastName(a, b) {
+    const lastCmp = String(a.lastName || '').localeCompare(
+      String(b.lastName || ''),
+      undefined,
+      { sensitivity: 'base' }
+    );
+    if (lastCmp !== 0) return lastCmp;
+
+    return String(a.firstName || '').localeCompare(
+      String(b.firstName || ''),
+      undefined,
+      { sensitivity: 'base' }
+    );
+  }
+
+  function getFilteredStaff() {
     const q = kioskSearchQuery.trim().toLowerCase();
     const tokens = q ? q.split(/\s+/) : [];
 
-    const filtered = q
+    return q
       ? allStaff.filter(person => {
           const first = String(person.firstName || '').toLowerCase();
           const last = String(person.lastName || '').toLowerCase();
@@ -1050,30 +1106,6 @@
           return tokens.every(tok => first.includes(tok) || last.includes(tok));
         })
       : allStaff.slice();
-
-    filtered.sort((a, b) => {
-      const aIn = a.status === 'signed in' ? 1 : 0;
-      const bIn = b.status === 'signed in' ? 1 : 0;
-
-      if (aIn !== bIn) {
-        return kioskSortMode === 'signed_in_first' ? (bIn - aIn) : (aIn - bIn);
-      }
-
-      const lastCmp = String(a.lastName || '').localeCompare(
-        String(b.lastName || ''),
-        undefined,
-        { sensitivity: 'base' }
-      );
-      if (lastCmp !== 0) return lastCmp;
-
-      return String(a.firstName || '').localeCompare(
-        String(b.firstName || ''),
-        undefined,
-        { sensitivity: 'base' }
-      );
-    });
-
-    return filtered;
   }
 
   async function initKioskMode() {
@@ -1102,8 +1134,12 @@
     // Start live clock for center-top display & automatic noon/midnight rollover
     startLiveClock();
 
-    sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
-    sortInFirstBtn.addEventListener('click', () => setKioskSortMode('signed_in_first'));
+    if (sortOutFirstBtn) {
+      sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
+    }
+    if (sortInFirstBtn) {
+      sortInFirstBtn.addEventListener('click', () => setKioskSortMode('signed_in_first'));
+    }
 
     kioskSearchInput.addEventListener('input', () => {
       kioskSearchQuery = kioskSearchInput.value;
@@ -1145,13 +1181,59 @@
     }
   }
 
+  function createKioskPersonCard(person) {
+    const isSignedIn = person.status === 'signed in';
+    const isThisArmed = armedCol === person.col;
+
+    const card = document.createElement('div');
+    card.className = `person-btn${isThisArmed ? ' armed' : ''}`;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+
+    card.innerHTML = `
+      <span class="status-pill ${isSignedIn ? 'in' : 'out'}">${isSignedIn ? 'Signed In' : 'Signed Out'}</span>
+      <div class="last-name">${escapeHtml(person.lastName)}</div>
+      <div class="first-name">${escapeHtml(person.firstName)}</div>
+    `;
+
+    card.onclick = (e) => {
+      e.stopPropagation();
+      armedCol = isThisArmed ? null : person.col;
+      renderAllStaffGrid();
+    };
+
+    if (isThisArmed) {
+      const overlay = document.createElement('div');
+      overlay.className = 'confirm-overlay';
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'confirm-action-btn';
+      confirmBtn.textContent = isSignedIn ? 'Sign out?' : 'Sign in?';
+      confirmBtn.onclick = async (e) => {
+        e.stopPropagation();
+        armedCol = null;
+        await toggleKioskPerson(person);
+      };
+
+      const cancelHint = document.createElement('div');
+      cancelHint.className = 'confirm-cancel-hint';
+      cancelHint.textContent = 'Tap outside to cancel';
+
+      overlay.appendChild(confirmBtn);
+      overlay.appendChild(cancelHint);
+      card.appendChild(overlay);
+    }
+
+    return card;
+  }
+
   function renderAllStaffGrid() {
     const signedInCount = allStaff.filter(p => p.status === 'signed in').length;
     const signedOutCount = allStaff.length - signedInCount;
-    outCountBadge.textContent = String(signedOutCount);
-    inCountBadge.textContent = String(signedInCount);
+    if (outCountBadge) outCountBadge.textContent = String(signedOutCount);
+    if (inCountBadge) inCountBadge.textContent = String(signedInCount);
 
-    const visibleStaff = getSortedFilteredStaff();
+    const visibleStaff = getFilteredStaff();
     singleTileMount.innerHTML = '';
 
     if (allStaff.length === 0) {
@@ -1164,50 +1246,42 @@
       return;
     }
 
-    visibleStaff.forEach(person => {
-      const isSignedIn = person.status === 'signed in';
-      const isThisArmed = armedCol === person.col;
+    const signedInPeople = visibleStaff
+      .filter(p => p.status === 'signed in')
+      .sort(compareStaffByLastName);
+    const signedOutPeople = visibleStaff
+      .filter(p => p.status !== 'signed in')
+      .sort(compareStaffByLastName);
 
-      const card = document.createElement('div');
-      card.className = `person-btn${isThisArmed ? ' armed' : ''}`;
-      card.setAttribute('role', 'button');
-      card.setAttribute('tabindex', '0');
+    const groups = kioskSortMode === 'signed_in_first'
+      ? [
+          { key: 'in', title: 'CURRENTLY SIGNED IN', people: signedInPeople },
+          { key: 'out', title: 'CURRENTLY SIGNED OUT', people: signedOutPeople }
+        ]
+      : [
+          { key: 'out', title: 'CURRENTLY SIGNED OUT', people: signedOutPeople },
+          { key: 'in', title: 'CURRENTLY SIGNED IN', people: signedInPeople }
+        ];
 
-      card.innerHTML = `
-        <span class="status-pill ${isSignedIn ? 'in' : 'out'}">${isSignedIn ? 'Signed In' : 'Signed Out'}</span>
-        <div class="last-name">${escapeHtml(person.lastName)}</div>
-        <div class="first-name">${escapeHtml(person.firstName)}</div>
+    groups.forEach(group => {
+      if (group.people.length === 0) return;
+
+      const heading = document.createElement('div');
+      heading.className = `kiosk-group-heading ${group.key}`;
+      heading.setAttribute('role', 'heading');
+      heading.setAttribute('aria-level', '2');
+      heading.innerHTML = `
+        <span class="kiosk-group-heading-left">
+          <span class="sort-dot ${group.key}" aria-hidden="true"></span>
+          <span>${group.title}</span>
+        </span>
+        <span class="kiosk-group-count">${group.people.length}</span>
       `;
+      singleTileMount.appendChild(heading);
 
-      card.onclick = (e) => {
-        e.stopPropagation();
-        armedCol = isThisArmed ? null : person.col;
-        renderAllStaffGrid();
-      };
-
-      if (isThisArmed) {
-        const overlay = document.createElement('div');
-        overlay.className = 'confirm-overlay';
-
-        const confirmBtn = document.createElement('button');
-        confirmBtn.className = 'confirm-action-btn';
-        confirmBtn.textContent = isSignedIn ? 'Sign out?' : 'Sign in?';
-        confirmBtn.onclick = async (e) => {
-          e.stopPropagation();
-          armedCol = null;
-          await toggleKioskPerson(person);
-        };
-
-        const cancelHint = document.createElement('div');
-        cancelHint.className = 'confirm-cancel-hint';
-        cancelHint.textContent = 'Tap outside to cancel';
-
-        overlay.appendChild(confirmBtn);
-        overlay.appendChild(cancelHint);
-        card.appendChild(overlay);
-      }
-
-      singleTileMount.appendChild(card);
+      group.people.forEach(person => {
+        singleTileMount.appendChild(createKioskPersonCard(person));
+      });
     });
   }
 
