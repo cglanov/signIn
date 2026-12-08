@@ -185,6 +185,7 @@
     /* ==================== 2. SINGLE-USER CHECK-IN VIEW ==================== */
     .checkin-view {
       flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -194,12 +195,27 @@
       gap: 22px;
     }
 
+    .checkin-view.kiosk-mode {
+      justify-content: flex-start;
+      align-items: stretch;
+      padding: 0;
+      overflow: hidden;
+      gap: 0;
+    }
+
     .checkin-container {
       width: 100%;
       max-width: 540px;
       display: flex;
       flex-direction: column;
       gap: 18px;
+    }
+
+    .checkin-view.kiosk-mode .checkin-container {
+      max-width: 100%;
+      flex: 1;
+      min-height: 0;
+      gap: 0;
     }
 
     .time-comparison-card {
@@ -548,8 +564,147 @@
       grid-column: 1 / -1;
     }
 
-    /* ==================== 4. ALL-STAFF KIOSK GRID ==================== */
+    /* ==================== 4. ALL-STAFF KIOSK CONTROLS & GRID ==================== */
+    .kiosk-controls {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 4;
+    }
+
+    .kiosk-search-wrap {
+      position: relative;
+      flex: 1 1 240px;
+      min-width: 200px;
+      max-width: 440px;
+    }
+
+    .kiosk-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 17px;
+      height: 17px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .kiosk-search-input {
+      width: 100%;
+      padding: 10px 36px 10px 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+    }
+
+    .kiosk-search-input:focus {
+      background: var(--card);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.14);
+    }
+
+    .kiosk-search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: #c7c7cc;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .kiosk-search-clear:hover {
+      background: #8e8e93;
+    }
+
+    .sort-toggle-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .sort-toggle-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+
+    .sort-toggle-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .sort-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sort-dot.out {
+      background: var(--amber);
+    }
+
+    .sort-dot.in {
+      background: var(--green);
+    }
+
+    .sort-count {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sort-toggle-btn.active .sort-count {
+      background: var(--bg);
+      color: var(--text);
+    }
+
     .kiosk-grid {
+      flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
       gap: 16px;
@@ -571,6 +726,33 @@
 
     .kiosk-grid .first-name {
       font-size: 17px;
+    }
+
+    .kiosk-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    @media (max-width: 640px) {
+      .kiosk-controls {
+        padding: 10px 14px;
+      }
+      .kiosk-search-wrap {
+        max-width: 100%;
+      }
+      .sort-toggle-group {
+        width: 100%;
+      }
+      .sort-toggle-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 8px 10px;
+        font-size: 13px;
+      }
     }
 
     @media (max-width: 480px) {
@@ -633,6 +815,46 @@
         </div>
       </div>
 
+      <!-- All-Staff Kiosk Controls (Search + Signed In / Signed Out Sort Toggle) -->
+      <div class="kiosk-controls hidden" id="kioskControls">
+        <div class="kiosk-search-wrap">
+          <svg class="kiosk-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="text"
+            id="kioskSearchInput"
+            class="kiosk-search-input"
+            placeholder="Search staff by name..."
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="Search staff by name"
+          />
+          <button
+            type="button"
+            id="kioskSearchClear"
+            class="kiosk-search-clear hidden"
+            aria-label="Clear search"
+          >&times;</button>
+        </div>
+
+        <div class="sort-toggle-group" role="group" aria-label="Sort staff by check-in status">
+          <button type="button" id="sortOutFirstBtn" class="sort-toggle-btn" aria-pressed="false">
+            <span class="sort-dot out" aria-hidden="true"></span>
+            <span>Signed Out First</span>
+            <span class="sort-count" id="outCountBadge">0</span>
+          </button>
+          <button type="button" id="sortInFirstBtn" class="sort-toggle-btn" aria-pressed="false">
+            <span class="sort-dot in" aria-hidden="true"></span>
+            <span>Signed In First</span>
+            <span class="sort-count" id="inCountBadge">0</span>
+          </button>
+        </div>
+      </div>
+
       <div id="singleTileMount">
         <div class="status-banner">Loading your check-in tile...</div>
       </div>
@@ -681,6 +903,10 @@
   let isKioskMode = false;
   let allStaff = [];
   let armedCol = null;
+  let kioskSortMode = 'signed_out_first'; // 'signed_out_first' | 'signed_in_first'
+  let kioskSearchQuery = '';
+  let kioskDayPeriod = null; // 'am' | 'pm'
+  let kioskPeriodInterval = null;
 
   const qrRequiredScreen = document.getElementById('qrRequiredScreen');
   const qrRequiredMsg = document.getElementById('qrRequiredMsg');
@@ -695,6 +921,13 @@
   const checkinView = document.getElementById('checkinView');
   const checkinContainer = document.getElementById('checkinContainer');
   const timeComparisonCard = document.getElementById('timeComparisonCard');
+  const kioskControls = document.getElementById('kioskControls');
+  const kioskSearchInput = document.getElementById('kioskSearchInput');
+  const kioskSearchClear = document.getElementById('kioskSearchClear');
+  const sortOutFirstBtn = document.getElementById('sortOutFirstBtn');
+  const sortInFirstBtn = document.getElementById('sortInFirstBtn');
+  const outCountBadge = document.getElementById('outCountBadge');
+  const inCountBadge = document.getElementById('inCountBadge');
   const singleTileMount = document.getElementById('singleTileMount');
   const actionFeedbackBanner = document.getElementById('actionFeedbackBanner');
   const contractTimeLabel = document.getElementById('contractTimeLabel');
@@ -721,6 +954,91 @@
   }
 
   /* ==================== ALL-STAFF KIOSK MODE (NO SIGN-IN) ==================== */
+  function getCurrentDayPeriod() {
+    return new Date().getHours() < 12 ? 'am' : 'pm';
+  }
+
+  function getDefaultKioskSortMode(period = getCurrentDayPeriod()) {
+    return period === 'am' ? 'signed_out_first' : 'signed_in_first';
+  }
+
+  function updateKioskSortButtons() {
+    const outFirst = kioskSortMode === 'signed_out_first';
+    sortOutFirstBtn.classList.toggle('active', outFirst);
+    sortOutFirstBtn.setAttribute('aria-pressed', String(outFirst));
+    sortInFirstBtn.classList.toggle('active', !outFirst);
+    sortInFirstBtn.setAttribute('aria-pressed', String(!outFirst));
+  }
+
+  function setKioskSortMode(mode) {
+    if (kioskSortMode === mode) return;
+    kioskSortMode = mode;
+    armedCol = null;
+    updateKioskSortButtons();
+    renderAllStaffGrid();
+  }
+
+  function checkKioskPeriodRollover() {
+    const nowPeriod = getCurrentDayPeriod();
+    if (nowPeriod !== kioskDayPeriod) {
+      kioskDayPeriod = nowPeriod;
+      kioskSortMode = getDefaultKioskSortMode(nowPeriod);
+      armedCol = null;
+      updateKioskSortButtons();
+      if (allStaff.length > 0) {
+        renderAllStaffGrid();
+      }
+    }
+  }
+
+  function getSortedFilteredStaff() {
+    const q = kioskSearchQuery.trim().toLowerCase();
+    const tokens = q ? q.split(/\s+/) : [];
+
+    const filtered = q
+      ? allStaff.filter(person => {
+          const first = String(person.firstName || '').toLowerCase();
+          const last = String(person.lastName || '').toLowerCase();
+          const firstLast = `${first} ${last}`;
+          const lastFirst = `${last} ${first}`;
+          const lastCommaFirst = `${last}, ${first}`;
+
+          if (
+            firstLast.includes(q) ||
+            lastFirst.includes(q) ||
+            lastCommaFirst.includes(q)
+          ) {
+            return true;
+          }
+          return tokens.every(tok => first.includes(tok) || last.includes(tok));
+        })
+      : allStaff.slice();
+
+    filtered.sort((a, b) => {
+      const aIn = a.status === 'signed in' ? 1 : 0;
+      const bIn = b.status === 'signed in' ? 1 : 0;
+
+      if (aIn !== bIn) {
+        return kioskSortMode === 'signed_in_first' ? (bIn - aIn) : (aIn - bIn);
+      }
+
+      const lastCmp = String(a.lastName || '').localeCompare(
+        String(b.lastName || ''),
+        undefined,
+        { sensitivity: 'base' }
+      );
+      if (lastCmp !== 0) return lastCmp;
+
+      return String(a.firstName || '').localeCompare(
+        String(b.firstName || ''),
+        undefined,
+        { sensitivity: 'base' }
+      );
+    });
+
+    return filtered;
+  }
+
   async function initKioskMode() {
     isKioskMode = true;
     qrRequiredScreen.classList.add('hidden');
@@ -732,12 +1050,38 @@
     toWelcomeBtn.classList.add('hidden');
     syncBtn.onclick = loadAllStaffKiosk;
 
-    checkinView.style.justifyContent = 'flex-start';
-    checkinView.style.padding = '0';
-    checkinContainer.style.maxWidth = '100%';
-    checkinContainer.style.height = '100%';
+    checkinView.classList.add('kiosk-mode');
     timeComparisonCard.classList.add('hidden');
+    kioskControls.classList.remove('hidden');
     singleTileMount.className = 'kiosk-grid';
+
+    // Set AM/PM default sort mode (AM = signed out first, PM = signed in first)
+    kioskDayPeriod = getCurrentDayPeriod();
+    kioskSortMode = getDefaultKioskSortMode(kioskDayPeriod);
+    updateKioskSortButtons();
+
+    // Auto-update default sort if the kiosk stays open across noon or midnight
+    if (kioskPeriodInterval) clearInterval(kioskPeriodInterval);
+    kioskPeriodInterval = setInterval(checkKioskPeriodRollover, 60000);
+
+    sortOutFirstBtn.addEventListener('click', () => setKioskSortMode('signed_out_first'));
+    sortInFirstBtn.addEventListener('click', () => setKioskSortMode('signed_in_first'));
+
+    kioskSearchInput.addEventListener('input', () => {
+      kioskSearchQuery = kioskSearchInput.value;
+      kioskSearchClear.classList.toggle('hidden', kioskSearchQuery.length === 0);
+      armedCol = null;
+      renderAllStaffGrid();
+    });
+
+    kioskSearchClear.addEventListener('click', () => {
+      kioskSearchInput.value = '';
+      kioskSearchQuery = '';
+      kioskSearchClear.classList.add('hidden');
+      armedCol = null;
+      renderAllStaffGrid();
+      kioskSearchInput.focus();
+    });
 
     await loadAllStaffKiosk();
   }
@@ -746,6 +1090,7 @@
     syncBtn.disabled = true;
     syncBtn.textContent = 'Syncing...';
     armedCol = null;
+    checkKioskPeriodRollover();
 
     try {
       const res = await fetch(`${SCRIPT_URL}?action=all`);
@@ -766,9 +1111,25 @@
   }
 
   function renderAllStaffGrid() {
+    const signedInCount = allStaff.filter(p => p.status === 'signed in').length;
+    const signedOutCount = allStaff.length - signedInCount;
+    outCountBadge.textContent = String(signedOutCount);
+    inCountBadge.textContent = String(signedInCount);
+
+    const visibleStaff = getSortedFilteredStaff();
     singleTileMount.innerHTML = '';
 
-    allStaff.forEach(person => {
+    if (allStaff.length === 0) {
+      singleTileMount.innerHTML = `<div class="kiosk-empty">No staff records found.</div>`;
+      return;
+    }
+
+    if (visibleStaff.length === 0) {
+      singleTileMount.innerHTML = `<div class="kiosk-empty">No staff matching "${escapeHtml(kioskSearchQuery.trim())}".</div>`;
+      return;
+    }
+
+    visibleStaff.forEach(person => {
       const isSignedIn = person.status === 'signed in';
       const isThisArmed = armedCol === person.col;
 
